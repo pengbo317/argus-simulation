@@ -1,0 +1,3168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明镜 | Argus · CEO 交互推演工作台</title>
+<style>
+/* ===== CSS Variables (matching simulation.html) ===== */
+:root {
+  --bg: #1a1a2e;
+  --panel-bg: #16213e;
+  --card-bg: #0f3460;
+  --text: #e0e0e0;
+  --text-muted: #8892b0;
+  --border: #2a3a5c;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --accent: #3b82f6;
+  --accent-light: #60a5fa;
+  --orange-accent: #f59e0b;
+  --purple: #a78bfa;
+  --pulse-red: rgba(239,68,68,0.6);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== Header ===== */
+.header {
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--orange-accent), var(--danger));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header .status-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.status-bar .step-info {
+  font-weight: 700;
+  color: var(--text);
+}
+.status-bar .waiting {
+  color: var(--orange-accent);
+  animation: blink 1.2s ease-in-out infinite;
+}
+@keyframes blink {
+  0%,100% { opacity:1; }
+  50% { opacity:0.5; }
+}
+
+/* ===== Toast (error banner) ===== */
+.toast {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  background: #7f1d1d; color: #fca5a5; border: 1px solid var(--danger);
+  border-radius: 8px; padding: 10px 24px; font-size: 13px;
+  z-index: 200; animation: fadeSlideIn 0.3s ease;
+  max-width: 600px; text-align: center;
+}
+.toast.success { background: #064e3b; color: #6ee7b7; border-color: var(--success); }
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-12px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* ===== Init Form Overlay ===== */
+.init-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+  display: flex; align-items: center; justify-content: center; z-index: 150;
+}
+.init-form {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 28px;
+  width: 520px; max-width: 95vw;
+}
+.init-form h2 {
+  font-size: 18px; margin-bottom: 6px;
+  background: linear-gradient(135deg, var(--accent), var(--danger));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.init-form .subtitle { font-size: 12px; color: var(--text-muted); margin-bottom: 18px; }
+.init-form label { font-size: 12px; color: var(--text-muted); display: block; margin: 10px 0 4px; }
+.init-form input, .init-form select, .init-form textarea {
+  width: 100%; padding: 8px 12px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 13px; font-family: inherit;
+}
+.init-form textarea { resize: vertical; min-height: 120px; }
+.init-form .path-presets {
+  display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+}
+.init-form .path-preset {
+  flex: 1; min-width: 80px; padding: 8px;
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 8px; text-align: center; cursor: pointer;
+  font-size: 12px; transition: all 0.15s;
+}
+.init-form .path-preset:hover { border-color: var(--accent); }
+.init-form .path-preset.selected { border-color: var(--accent); background: rgba(59,130,246,0.15); }
+
+/* ===== Event Feed (Fatigue & Breakthrough) ===== */
+.event-feed {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.event-feed-header {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--panel-bg);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+}
+.event-feed-header .dot { width: 6px; height: 6px; border-radius: 50%; }
+.event-feed-header .dot.active { background: #ff6b6b; animation: pulse-dot 1.2s infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+.event-feed-body { padding: 4px 0; }
+.event-item {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-left: 3px solid transparent;
+  display: flex; align-items: flex-start; gap: 8px;
+  animation: eventSlideIn 0.35s ease;
+}
+@keyframes eventSlideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+.event-item .e-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+.event-item .e-body { flex: 1; }
+.event-item .e-msg { color: var(--text); }
+.event-item .e-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.event-item.fatigue { border-left-color: #eab308; background: rgba(234,179,8,0.06); }
+.event-item.breakthrough { border-left-color: #ef4444; background: rgba(239,68,68,0.08); }
+
+/* ===== Main layout ===== */
+.main { padding: 16px 20px; max-width: 1400px; margin: 0 auto; }
+
+/* ===== Path Cards Grid ===== */
+.path-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
+}
+@media (max-width: 1100px) { .path-grid { grid-template-columns: 1fr; } }
+
+.path-card {
+  background: var(--panel-bg);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+.path-card.waiting {
+  border-color: var(--orange-accent);
+  box-shadow: 0 0 16px rgba(245,158,11,0.25);
+}
+.path-card.crisis {
+  border-color: var(--danger);
+  animation: crisisPulse 1.5s ease-in-out infinite;
+}
+.path-card.finished:not(.crisis) {
+  opacity: 0.6;
+  border-color: #334155;
+}
+@keyframes crisisPulse {
+  0%,100% { box-shadow: 0 0 12px var(--pulse-red); }
+  50% { box-shadow: 0 0 28px rgba(239,68,68,0.8); }
+}
+
+.path-header {
+  padding: 12px 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.path-header h3 {
+  font-size: 15px; font-weight: 700;
+  display: flex; align-items: center; gap: 8px;
+}
+.path-header .badge {
+  font-size: 10px; padding: 2px 8px; border-radius: 10px;
+  font-weight: 600;
+}
+.badge.waiting { background: #78350f; color: #fcd34d; }
+.badge.running { background: #064e3b; color: #6ee7b7; }
+.badge.crisis { background: #7f1d1d; color: #fca5a5; }
+.badge.finished { background: #1e293b; color: #64748b; }
+
+.path-metrics {
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.metric {
+  display: flex; flex-direction: column;
+}
+.metric .m-label {
+  font-size: 10px; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.metric .m-value {
+  font-size: 20px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.m-value.panic { color: var(--danger); }
+.m-value.panic-low { color: var(--danger); }
+.m-value.inventory { color: var(--orange-accent); }
+.m-value.ceo { color: var(--purple); }
+.m-value.ceo-low { color: var(--danger); }
+.m-value.supply-ok { color: var(--success); }
+.m-value.supply-bad { color: var(--danger); }
+
+/* Progress bars */
+.progress-wrap { margin-top: 2px; }
+.progress-bar {
+  height: 3px; background: var(--border); border-radius: 2px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 2px; transition: width 0.5s ease;
+}
+.progress-fill.panic { background: linear-gradient(90deg, var(--accent), var(--danger)); }
+.progress-fill.inventory { background: var(--orange-accent); }
+.progress-fill.ceo { background: var(--purple); }
+
+/* CEO Decision Panel */
+.decision-panel {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(245,158,11,0.05);
+  display: none;
+}
+.path-card.waiting .decision-panel { display: block; }
+.decision-panel h4 {
+  font-size: 12px; color: var(--orange-accent);
+  margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.08em;
+}
+.decision-panel select {
+  width: 100%; padding: 6px 10px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 12px; margin-bottom: 6px;
+}
+.decision-panel textarea {
+  width: 100%; padding: 6px 10px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 12px; resize: vertical; min-height: 40px;
+  font-family: inherit; margin-bottom: 8px;
+}
+.decision-panel .btn { width: 100%; }
+
+/* System Suggestion Block */
+.suggestion-block {
+  border: 1.5px solid var(--orange-accent);
+  background: rgba(245,158,11,0.08);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.suggestion-label {
+  font-size: 10px;
+  color: var(--orange-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.suggestion-content {
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.6;
+}
+.suggestion-content .s-highlight {
+  color: var(--orange-accent);
+  font-weight: 700;
+}
+.suggestion-content .s-reason {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* Phase logs (collapsible) */
+.phase-logs-toggle {
+  padding: 8px 16px; cursor: pointer; font-size: 11px;
+  color: var(--text-muted); border-top: 1px solid var(--border);
+  user-select: none; display: flex; align-items: center; gap: 6px;
+}
+.phase-logs-toggle:hover { color: var(--text); }
+.phase-logs-body {
+  padding: 0 16px 10px; font-size: 11px;
+  color: var(--text-muted); display: none;
+}
+.phase-logs-body.open { display: block; }
+.phase-log-item {
+  padding: 3px 0; border-bottom: 1px solid rgba(42,58,92,0.5);
+  display: flex; gap: 6px;
+}
+.phase-log-item .pl-phase { color: var(--accent); min-width: 32px; font-weight: 600; }
+.phase-log-item .pl-name { color: var(--text); min-width: 120px; }
+.phase-log-item .pl-detail { color: var(--text-muted); flex: 1; word-break: break-all; }
+
+/* Step data table */
+.step-table-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.step-table-header {
+  padding: 12px 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+.step-table-header h3 { font-size: 14px; font-weight: 700; }
+.step-table-header .chevron { transition: transform 0.3s; font-size: 14px; }
+.step-table-body { display: none; }
+.step-table-body.open { display: block; }
+
+.step-table {
+  width: 100%; border-collapse: collapse; font-size: 12px;
+}
+.step-table th {
+  background: var(--card-bg); padding: 8px 10px;
+  text-align: left; font-size: 11px; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.05em;
+  position: sticky; top: 0;
+}
+.step-table td {
+  padding: 7px 10px; border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.step-table tr:hover td { background: rgba(255,255,255,0.02); }
+.step-table .col-step { width: 50px; }
+.step-table .col-num { width: 70px; text-align: right; }
+.step-table .td-crisis { color: var(--danger); font-weight: 700; }
+.step-table .td-disrupted { color: var(--danger); }
+
+/* Controls */
+.controls-bar {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.btn {
+  padding: 10px 20px; border: none; border-radius: 8px;
+  cursor: pointer; font-size: 13px; font-weight: 600;
+  transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #2563eb; }
+.btn-warning { background: var(--orange-accent); color: #000; }
+.btn-warning:hover:not(:disabled) { background: #d97706; }
+.btn-success { background: var(--success); color: #000; }
+.btn-success:hover:not(:disabled) { background: #16a34a; }
+.btn-outline {
+  background: transparent; border: 1px solid var(--border); color: var(--text);
+}
+.btn-outline:hover:not(:disabled) { background: var(--card-bg); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #dc2626; }
+
+/* Progress indicator */
+.progress-steps {
+  display: flex; gap: 4px; margin-top: 6px;
+}
+.progress-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--border);
+  transition: background 0.3s;
+}
+.progress-dot.done { background: var(--accent); }
+.progress-dot.crisis-dot { background: var(--danger); }
+
+/* Empty state */
+.empty { text-align: center; padding: 40px; color: var(--text-muted); font-size: 13px; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: flex; align-items: center; justify-content: center; z-index: 160;
+}
+.modal {
+  background: var(--panel-bg); border: 1px solid var(--border);
+  border-radius: 14px; padding: 24px; max-width: 500px; text-align: center;
+}
+.modal h3 { margin-bottom: 8px; }
+.modal p { font-size: 13px; color: var(--text-muted); margin-bottom: 16px; }
+
+/* ===== Multi-Brand Styles ===== */
+.multi-brand-section {
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.multi-brand-section .section-label {
+  font-size: 12px; color: var(--orange-accent); margin-bottom: 8px;
+  font-weight: 700;
+}
+.brand-config-row {
+  display: flex; gap: 6px; margin-bottom: 6px;
+  align-items: center; flex-wrap: wrap;
+}
+.brand-config-row input, .brand-config-row select {
+  padding: 5px 8px; border-radius: 5px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 11px; font-family: inherit;
+}
+.brand-config-row input { width: 130px; }
+.brand-config-row .brand-crisis { flex: 1; min-width: 120px; }
+.btn-brand-remove {
+  padding: 4px 8px; border-radius: 4px; border: 1px solid var(--danger);
+  background: rgba(239,68,68,0.1); color: var(--danger);
+  cursor: pointer; font-size: 11px; flex-shrink: 0;
+}
+.btn-brand-remove:hover { background: rgba(239,68,68,0.25); }
+.btn-brand-add {
+  padding: 6px 14px; border-radius: 6px;
+  border: 1px dashed var(--accent); background: rgba(59,130,246,0.1);
+  color: var(--accent); cursor: pointer; font-size: 12px;
+}
+.btn-brand-add:hover { background: rgba(59,130,246,0.2); }
+
+/* Brand sub-cards within path cards */
+.brand-sub-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px; padding: 8px 16px;
+}
+.brand-sub-card {
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px; font-size: 11px;
+}
+.brand-sub-card .b-name {
+  font-weight: 700; color: var(--text); margin-bottom: 4px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.brand-sub-card .b-metrics {
+  display: flex; gap: 10px; flex-wrap: wrap;
+}
+.brand-sub-card .b-metric {
+  display: flex; flex-direction: column;
+}
+.brand-sub-card .b-metric .b-label { font-size: 9px; color: var(--text-muted); }
+.brand-sub-card .b-metric .b-value { font-size: 12px; font-weight: 700; }
+
+/* Spillover arrows between brand cards */
+.brand-arrow {
+  display: flex; align-items: center; justify-content: center;
+  color: var(--orange-accent); font-size: 12px; padding: 2px 0;
+  animation: arrowPulse 1.5s ease-in-out infinite;
+}
+@keyframes arrowPulse {
+  0%,100% { opacity: 0.6; }
+  50% { opacity: 1; }
+}
+
+/* Spillover events in feed (orange) */
+.event-item.spillover {
+  border-left-color: var(--orange-accent);
+  background: rgba(245,158,11,0.08);
+}
+.event-item.spillover .e-icon { color: var(--orange-accent); }
+
+/* ===== Replay Section ===== */
+.replay-section {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+.replay-header {
+  padding: 12px 16px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer; user-select: none;
+}
+.replay-header h3 { font-size: 14px; font-weight: 700; }
+.replay-header .chevron { transition: transform 0.3s; font-size: 14px; }
+.replay-body { display: none; padding: 16px; }
+.replay-body.open { display: block; }
+
+.replay-controls {
+  display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  margin-bottom: 12px;
+}
+.replay-controls .btn-replay {
+  padding: 8px 14px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--card-bg); color: var(--text); cursor: pointer;
+  font-size: 12px; font-weight: 600; transition: all 0.15s;
+  min-width: 36px; text-align: center;
+}
+.replay-controls .btn-replay:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; }
+.replay-controls .btn-replay:disabled { opacity: 0.35; cursor: not-allowed; }
+.replay-controls .btn-replay.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.replay-controls .speed-group {
+  display: flex; gap: 3px; margin-left: 8px;
+}
+.replay-controls .btn-speed {
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px;
+  background: var(--bg); color: var(--text-muted); cursor: pointer;
+  font-size: 11px; transition: all 0.15s;
+}
+.replay-controls .btn-speed:hover { border-color: var(--accent); color: var(--text); }
+.replay-controls .btn-speed.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+.replay-progress {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+}
+.replay-progress .step-indicator {
+  font-size: 12px; color: var(--text-muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.replay-progress input[type="range"] {
+  flex: 1; -webkit-appearance: none; height: 6px;
+  background: var(--border); border-radius: 3px; outline: none;
+}
+.replay-progress input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--accent); cursor: pointer;
+  border: 2px solid var(--panel-bg);
+}
+
+.replay-state-display {
+  background: var(--card-bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+.replay-state-display .rs-metric {
+  display: flex; flex-direction: column;
+}
+.replay-state-display .rs-label {
+  font-size: 10px; color: var(--text-muted); text-transform: uppercase;
+}
+.replay-state-display .rs-value {
+  font-size: 16px; font-weight: 700;
+}
+
+.replay-select-area {
+  display: flex; gap: 8px; align-items: center; margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.replay-select-area select {
+  padding: 8px 12px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 13px; min-width: 240px;
+}
+.replay-select-area .btn { padding: 8px 16px; font-size: 12px; }
+
+.btn-save-replay {
+  background: #7c3aed; color: #fff;
+}
+.btn-save-replay:hover:not(:disabled) { background: #6d28d9; }
+
+/* ===== Tab Bar ===== */
+.tab-bar {
+  display: flex; gap: 0; margin-bottom: 0;
+  border-bottom: 2px solid var(--border);
+  background: var(--panel-bg);
+}
+.tab-btn {
+  padding: 12px 28px; border: none; background: transparent;
+  color: var(--text-muted); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all 0.2s;
+  border-bottom: 2px solid transparent; margin-bottom: -2px;
+  font-family: inherit;
+}
+.tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+.tab-btn.active {
+  color: var(--accent-light); border-bottom-color: var(--accent);
+  background: rgba(59,130,246,0.08);
+}
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ===== Dashboard ===== */
+.dashboard-stats {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--panel-bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 16px;
+}
+.stat-card .stat-label {
+  font-size: 11px; color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: 0.05em; margin-bottom: 4px;
+}
+.stat-card .stat-value {
+  font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.stat-card .stat-sub {
+  font-size: 11px; color: var(--text-muted); margin-top: 2px;
+}
+.dashboard-charts {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 14px; margin-bottom: 16px;
+}
+@media (max-width: 900px) { .dashboard-charts { grid-template-columns: 1fr; } }
+.chart-card {
+  background: var(--panel-bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 16px; overflow: hidden;
+}
+.chart-card h4 {
+  font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 10px;
+}
+.chart-card canvas { width: 100%; height: 280px; display: block; }
+.chart-wide { grid-column: 1 / -1; }
+.chart-wide canvas { height: 320px; }
+
+.dashboard-export {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;
+}
+.btn-export-excel {
+  background: #166534; color: #6ee7b7; border: 1px solid #166534;
+  padding: 10px 20px; border-radius: 8px; cursor: pointer;
+  font-size: 13px; font-weight: 600; transition: all 0.15s;
+}
+.btn-export-excel:hover { background: #14532d; }
+.btn-export-pdf {
+  background: #7f1d1d; color: #fca5a5; border: 1px solid #7f1d1d;
+  padding: 10px 20px; border-radius: 8px; cursor: pointer;
+  font-size: 13px; font-weight: 600; transition: all 0.15s;
+}
+.btn-export-pdf:hover { background: #6b1c1c; }
+.dashboard-empty {
+  text-align: center; padding: 60px 20px; color: var(--text-muted); font-size: 14px;
+}
+
+/* Brand comparison table */
+#brandCompTable table { border-collapse: collapse; width: 100%; }
+#brandCompTable th { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+#brandCompTable td { font-variant-numeric: tabular-nums; }
+#brandCompTable tr:hover { background: rgba(255,255,255,0.02); }
+
+/* ── Industry Combobox (GB/T 4754-2017) ── */
+.industry-combobox { position: relative; }
+.ic-input-wrap { position: relative; }
+.ic-input-wrap input {
+  width: 100%; padding: 6px 28px 6px 10px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 13px; outline: none;
+}
+.ic-input-wrap input:focus { border-color: #e94560; }
+.ic-arrow {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 10px; color: var(--text-muted); pointer-events: none;
+}
+.ic-dropdown {
+  position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 100;
+  max-height: 320px; overflow-y: auto; background: #1a1a2e; border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.ic-gate {
+  padding: 5px 10px; font-size: 11px; font-weight: 700; color: #e94560;
+  cursor: pointer; display: flex; align-items: center;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.ic-gate:hover { background: rgba(233,69,96,0.1); }
+.ic-gate .ic-code { display: inline-block; width: 36px; flex-shrink: 0; }
+.ic-class {
+  padding: 4px 10px 4px 52px; font-size: 11px; color: var(--text);
+  cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.02);
+}
+.ic-class:hover { background: rgba(255,255,255,0.05); }
+.ic-class .ic-code { color: #ffd700; display: inline-block; width: 36px; flex-shrink: 0; }
+.ic-no-result { padding: 10px; font-size: 11px; color: var(--text-muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div id="toast" class="toast" style="display:none"></div>
+
+<!-- Init Overlay -->
+<div class="init-overlay" id="initOverlay">
+  <div class="init-form">
+    <h2>明镜 | Argus · CEO 交互推演工作台</h2>
+    <p class="subtitle">配置三条 CEO 决策路径，对比不同应对策略的推演结果</p>
+
+    <label>事件标题</label>
+    <input type="text" id="initTitle" value="冷链供应链断裂导致门店缺货" placeholder="如：冷链供应链断裂导致门店缺货">
+
+    <label>事件描述</label>
+    <textarea id="initDesc" rows="6" placeholder="详细描述危机事件背景...">某知名生鲜品牌因冷链断裂导致全国门店大面积缺货，消费者恐慌性抢购，社交媒体负面舆情激增。CEO 面临三种应对路径的选择。</textarea>
+
+    <label>行业</label>
+    <div class="industry-combobox" id="industryCombobox">
+      <div class="ic-input-wrap">
+        <input type="text" id="industrySearch" value="C14 食品制造业" placeholder="搜索或选择行业..."
+          oninput="filterIndustryOptions()" onfocus="showIndustryDropdown()" autocomplete="off">
+        <span class="ic-arrow">&#9660;</span>
+      </div>
+      <div class="ic-dropdown" id="industryDropdown" style="display:none"></div>
+    </div>
+    <input type="hidden" id="initIndustry" value="C14">
+    <div id="ceoIndustryMetricHint" style="font-size:10px;color:var(--text-muted);margin-top:2px;display:none"></div>
+
+    <label>目标品牌</label>
+    <input type="text" id="initBrand" value="绿源生鲜">
+
+    <label>KOL 人设</label>
+    <select id="initKOL">
+      <option value="科技扒皮王">科技扒皮王 (犀利揭露)</option>
+      <option value="供应链爆料哥">供应链爆料哥 (业内深喉)</option>
+      <option value="野路子财经">野路子财经 (耸动标题党)</option>
+      <option value="数码老法师">数码老法师 (技术带节奏)</option>
+    </select>
+
+    <label style="margin-top:12px">攻击模态 (Modality)</label>
+    <select id="initAttack">
+      <option value="TEXT">TEXT 文本攻击</option>
+      <option value="IMAGE_PROOF">IMAGE_PROOF 图片实锤</option>
+      <option value="MEME">MEME 模因迷因 (logic_bypass=0.95)</option>
+      <option value="VIDEO">VIDEO 短视频轰炸</option>
+    </select>
+
+    <!-- Multi-Brand Configuration -->
+    <div class="multi-brand-section" id="multiBrandSection">
+      <div class="section-label">多品牌同时攻击（可选，2-5个品牌）</div>
+      <div id="brandConfigsContainer"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-brand-add" id="btnAddBrand" onclick="addBrand()">+ 添加品牌</button>
+        <button type="button" class="btn-brand-add" id="btnRemoveAll" onclick="removeAllBrands()" style="display:none;border-color:var(--text-muted);color:var(--text-muted)">清除全部品牌</button>
+      </div>
+    </div>
+
+    <div class="path-presets" id="pathPresets">
+      <div class="path-preset selected" data-id="激进修复" onclick="selectPreset(this)">
+        <div style="font-weight:700">路径A</div>
+        <div>激进修复</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px">短视频+补贴</div>
+      </div>
+      <div class="path-preset selected" data-id="保守维稳" onclick="selectPreset(this)">
+        <div style="font-weight:700">路径B</div>
+        <div>保守维稳</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px">文本声明</div>
+      </div>
+      <div class="path-preset selected" data-id="创新破局" onclick="selectPreset(this)">
+        <div style="font-weight:700">路径C</div>
+        <div>创新破局</div>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px">Meme自黑</div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;padding:10px 12px;background:#1a1a10;border:1px solid #3d3520;border-radius:6px;font-size:12px;color:#c9a84c;line-height:1.6">
+      温馨提示：当前AI功能需您自行配置大模型API信息，请前往对应大模型官网申请API Key，在下方填入接口地址、密钥、模型参数保存即可使用；调用产生的费用由您的大模型账号承担。
+    </div>
+
+    <!-- API 配置表单 -->
+    <div id="apiConfigForm" style="margin-top:12px">
+      <div style="margin-bottom:6px">
+        <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">接口地址 (Base URL)</label>
+        <input type="text" id="apiBaseUrl" placeholder="https://api.openai.com/v1" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px 8px;border-radius:4px;font-size:12px">
+      </div>
+      <div style="margin-bottom:6px">
+        <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">API 密钥 (Key)</label>
+        <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxx" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px 8px;border-radius:4px;font-size:12px">
+      </div>
+      <div style="margin-bottom:8px">
+        <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">模型名称</label>
+        <input type="text" id="apiModel" placeholder="gpt-4o-mini" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px 8px;border-radius:4px;font-size:12px">
+      </div>
+      <div style="display:flex;gap:6px">
+        <button onclick="saveApiConfig()" style="flex:1;background:#065f46;color:#6ee7b7;border:none;padding:7px;border-radius:4px;cursor:pointer;font-size:12px;font-weight:600">保存配置</button>
+        <button onclick="clearApiConfig()" style="background:#7f1d1d;color:#fca5a5;border:none;padding:7px 10px;border-radius:4px;cursor:pointer;font-size:12px">清除</button>
+      </div>
+      <div id="apiConfigMsg" style="font-size:11px;margin-top:6px;display:none"></div>
+    </div>
+
+    <button class="btn btn-primary" onclick="initSimulation()" style="width:100%;margin-top:16px;padding:12px">
+      初始化三条推演路径
+    </button>
+
+    <!-- 预览确认区域 -->
+    <div id="ceoPreviewArea" style="display:none;margin-top:12px;padding:10px;background:#0d1117;border:1px solid #3d3520;border-radius:6px;max-height:320px;overflow-y:auto;">
+      <div style="color:#f59e0b;font-weight:700;margin-bottom:8px">匹配人设预览（勾选后确认启动）</div>
+      <div id="ceoPreviewPersonas"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-primary" onclick="ceoConfirmStart()" style="flex:1;font-size:12px">确认并启动</button>
+        <button class="btn btn-outline" onclick="ceoCancelPreview()" style="font-size:12px">取消</button>
+      </div>
+    </div>
+    <button class="btn btn-sm" onclick="ceoTriggerPreview()" style="width:100%;margin-top:8px;padding:8px;background:#1a1a2e;border:1px solid #2a2a4a;color:#8892b0;font-size:12px">预览匹配人设</button>
+  </div>
+</div>
+
+<!-- Header -->
+<div class="header">
+  <h1>明镜 | Argus · CEO 交互推演工作台</h1>
+  <div class="status-bar">
+    <span>当前步数: <strong class="step-info" id="globalStep">0</strong></span>
+    <span>状态: <strong id="globalStatus">等待初始化</strong></span>
+    <span class="waiting" id="waitingIndicator" style="display:none">等待CEO决策</span>
+  </div>
+</div>
+
+<!-- Tab Bar -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('results')" data-tab="results">推演结果</button>
+  <button class="tab-btn" onclick="switchTab('dashboard')" data-tab="dashboard">数据看板</button>
+  <button class="tab-btn" onclick="switchTab('replay')" data-tab="replay">回放</button>
+</div>
+
+<!-- Tab: 推演结果 -->
+<div class="tab-content active" id="tabResults">
+<div class="main">
+  <!-- Event Feed: Fatigue & Breakthrough -->
+  <div class="event-feed" id="eventFeed">
+    <div class="event-feed-header">
+      <span class="dot" id="feedDot"></span> 疲劳与击穿事件
+      <span id="feedBadge" style="font-size:10px;font-weight:400;margin-left:auto;color:var(--text-muted)">0</span>
+    </div>
+    <div class="event-feed-body" id="eventFeedBody"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-bar">
+    <button class="btn btn-primary" id="btnStepAll" onclick="stepAll()" disabled>全部推进 (Step)</button>
+    <button class="btn btn-warning" id="btnDecideAll" onclick="submitDecisions()" disabled>提交所有决策</button>
+    <button class="btn btn-success" id="btnReport" onclick="generateReport()">生成对比报告</button>
+    <button class="btn btn-outline" id="btnReset" onclick="resetSim()">重置</button>
+  </div>
+
+  <!-- Path Cards -->
+  <div class="path-grid" id="pathGrid">
+    <div class="empty" style="grid-column:1/-1">请先在上方配置并初始化推演路径</div>
+  </div>
+
+  <!-- Step Data Table -->
+  <div class="step-table-section">
+    <div class="step-table-header" onclick="toggleStepTable()">
+      <h3>逐步数据记录</h3>
+      <span class="chevron" id="tableChevron">&#9660;</span>
+    </div>
+    <div class="step-table-body open" id="stepTableBody">
+      <div style="overflow-x:auto">
+        <table class="step-table" id="stepTable">
+          <thead id="stepTableHead"></thead>
+          <tbody id="stepTableTbody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="tableEmpty" style="padding:24px">尚无推演数据，点击「全部推进」开始</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Tab: 数据看板 -->
+<div class="tab-content" id="tabDashboard">
+<div class="main">
+  <div id="dashboardContent">
+    <div class="dashboard-empty" id="dashboardEmpty">请先执行推演后再查看看板</div>
+
+    <div id="dashboardCharts" style="display:none">
+      <!-- Stats Cards -->
+      <div class="dashboard-stats" id="statsCards"></div>
+
+      <!-- Charts -->
+      <div class="dashboard-charts">
+        <div class="chart-card">
+          <h4>恐慌指数趋势对比</h4>
+          <canvas id="chartPanic"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4 id="chartInventoryLabel">库存率趋势对比</h4>
+          <canvas id="chartInventory"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>CEO 感知趋势</h4>
+          <canvas id="chartPerception"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>每步溢出事件数量</h4>
+          <canvas id="chartSpillover"></canvas>
+        </div>
+        <div class="chart-card chart-wide">
+          <h4>终态雷达对比</h4>
+          <canvas id="chartRadar"></canvas>
+        </div>
+        <div class="chart-card chart-wide">
+          <h4>多品牌交叉感染拓扑</h4>
+          <canvas id="chartNetwork" style="height:380px"></canvas>
+        </div>
+        <div class="chart-card chart-wide" id="brandCompCard" style="display:none">
+          <h4>品牌横向对比</h4>
+          <div id="brandCompTable"></div>
+        </div>
+      </div>
+
+      <!-- Export Controls -->
+      <div style="margin:12px 0; padding:10px; background:var(--bg); border-radius:8px; border:1px solid var(--border); font-size:13px">
+        <label style="display:flex; align-items:center; gap:8px; cursor:pointer">
+          <input type="checkbox" id="chkSanitize" checked onchange="updateSanitizeLabel()">
+          <span id="sanitizeLabel">脱敏导出（品牌名哈希处理）</span>
+        </label>
+        <div style="margin-top:6px; color:var(--text-muted); font-size:11px">
+          数据仅存储于本地，回放文件超过 30 天自动清理。
+        </div>
+      </div>
+      <div class="dashboard-export">
+        <button class="btn-export-excel" onclick="exportExcel()">导出 Excel (.xlsx)</button>
+        <button class="btn-export-pdf" onclick="exportPDF()">导出 PDF 报告</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Tab: 回放 -->
+<div class="tab-content" id="tabReplay">
+<div class="main">
+  <!-- Replay Section -->
+  <div class="replay-section">
+    <div class="replay-header" onclick="toggleReplay()">
+      <h3>历史推演回放</h3>
+      <span class="chevron" id="replayChevron">&#9660;</span>
+    </div>
+    <div class="replay-body open" id="replayBody">
+      <!-- Select & Load -->
+      <div class="replay-select-area">
+        <select id="replaySelect" onchange="onReplaySelect()">
+          <option value="">-- 选择回放文件 --</option>
+        </select>
+        <button class="btn btn-primary" id="btnLoadReplay" onclick="loadReplay()" disabled>加载回放</button>
+        <button class="btn btn-save-replay" id="btnSaveReplay" onclick="saveReplay()" style="display:none">保存当前回放</button>
+        <button class="btn btn-outline" id="btnDeleteReplay" onclick="deleteReplay()" disabled style="font-size:11px">删除</button>
+        <button class="btn btn-outline" id="btnRefreshList" onclick="refreshReplayList()" style="font-size:11px">刷新列表</button>
+      </div>
+
+      <!-- Controls -->
+      <div class="replay-controls" id="replayControls" style="display:none">
+        <button class="btn-replay" id="btnReplayFirst" onclick="replayGoto(0)" disabled title="第一步">⏮</button>
+        <button class="btn-replay" id="btnReplayPrev" onclick="replayStep(-1)" disabled title="上一步">◀</button>
+        <span id="replayStepLabel" style="font-size:14px;font-weight:700;min-width:80px;text-align:center">-/-</span>
+        <button class="btn-replay" id="btnReplayNext" onclick="replayStep(1)" disabled title="下一步">▶</button>
+        <button class="btn-replay" id="btnReplayLast" onclick="replayGoto(-1)" disabled title="最后一步">⏭</button>
+        <button class="btn-replay" id="btnReplayAuto" onclick="toggleAutoPlay()" disabled title="自动播放">▶ 自动播放</button>
+        <span class="speed-group">
+          <button class="btn-speed" data-speed="0.5" onclick="setReplaySpeed(0.5, this)">0.5x</button>
+          <button class="btn-speed active" data-speed="1" onclick="setReplaySpeed(1, this)">1x</button>
+          <button class="btn-speed" data-speed="2" onclick="setReplaySpeed(2, this)">2x</button>
+          <button class="btn-speed" data-speed="5" onclick="setReplaySpeed(5, this)">5x</button>
+        </span>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="replay-progress" id="replayProgress" style="display:none">
+        <span class="step-indicator" id="replayStepIndicator">0 / 0</span>
+        <input type="range" id="replaySlider" min="0" max="0" value="0" oninput="replaySeek(this.value)">
+      </div>
+
+      <!-- State Display -->
+      <div class="replay-state-display" id="replayStateDisplay" style="display:none"></div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- Report Modal -->
+<div class="modal-overlay" id="reportModal" style="display:none">
+  <div class="modal">
+    <h3>报告已生成</h3>
+    <p id="reportMsg"></p>
+    <button class="btn btn-primary" onclick="closeReportModal()">确定</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Global State
+// ============================================================
+const API_BASE = 'http://127.0.0.1:5000';
+let apiKey = null;         // 内存缓存，优先于 sessionStorage 读取
+let pathsData = {};       // {path_id: {id, name, ceo_response, ...}}
+let pathStates = {};      // {path_id: {online_panic, store_inventory, ...}}
+let stepHistory = [];     // [{step, path_a: {...}, path_b: {...}}]
+let globalStep = 0;
+let selectedPresets = ['激进修复', '保守维稳', '创新破局'];
+let allFinished = false;
+let eventFeed = [];
+let prevPanicLevel = {};
+let prevInventoryLevel = {};
+let prevCEOPerception = {};
+let physicalMetricLabel = '库存率';
+let physicalMetricName = '门店库存率';
+
+// ============================================================
+// API Config Management
+// ============================================================
+
+function getApiKey() {
+  // 始终返回默认 server 认证密钥，不与 LLM API Key 混淆
+  // LLM API Key 通过 sessionStorage.getItem('argus_api_key') 单独获取
+  return 'argus-local-dev-key';
+}
+
+function loadApiConfigForm() {
+  var baseUrl = sessionStorage.getItem('argus_api_base_url') || '';
+  var key = sessionStorage.getItem('argus_api_key') || '';
+  var model = sessionStorage.getItem('argus_api_model') || '';
+  var elBase = document.getElementById('apiBaseUrl');
+  var elKey = document.getElementById('apiKey');
+  var elModel = document.getElementById('apiModel');
+  if (elBase) elBase.value = baseUrl;
+  if (elKey) elKey.value = key;
+  if (elModel) elModel.value = model;
+}
+
+function saveApiConfig() {
+  var baseUrl = document.getElementById('apiBaseUrl').value.trim();
+  var key = document.getElementById('apiKey').value.trim();
+  var model = document.getElementById('apiModel').value.trim();
+  var msg = document.getElementById('apiConfigMsg');
+
+  if (!baseUrl || !key) {
+    msg.style.display = 'block';
+    msg.style.color = '#fca5a5';
+    msg.textContent = '接口地址和API密钥为必填项';
+    return;
+  }
+
+  sessionStorage.setItem('argus_api_base_url', baseUrl);
+  apiKey = key;
+  sessionStorage.setItem('argus_api_key', key);
+  sessionStorage.setItem('argus_api_model', model || 'gpt-4o-mini');
+
+  msg.style.display = 'block';
+  msg.style.color = '#6ee7b7';
+  msg.textContent = '配置已保存，刷新页面生效';
+}
+
+function clearApiConfig() {
+  sessionStorage.removeItem('argus_api_base_url');
+  sessionStorage.removeItem('argus_api_key');
+  apiKey = null;
+  sessionStorage.removeItem('argus_api_model');
+  document.getElementById('apiBaseUrl').value = '';
+  document.getElementById('apiKey').value = '';
+  document.getElementById('apiModel').value = '';
+  var msg = document.getElementById('apiConfigMsg');
+  msg.style.display = 'block';
+  msg.style.color = '#fcd34d';
+  msg.textContent = '配置已清除，切换为模拟模式';
+}
+
+// Auto-load on startup
+loadApiConfigForm();
+let multiBrandMode = false;
+let brandConfigs = [];   // [{brand_name, crisis, persona, modality}]
+let brandStates = {};    // {brand_id: {online_panic, store_inventory, ...}}
+
+// ============================================================
+// Preset Selection
+// ============================================================
+function selectPreset(el) {
+  el.classList.toggle('selected');
+  selectedPresets = [];
+  document.querySelectorAll('#pathPresets .path-preset.selected').forEach(p => {
+    selectedPresets.push(p.dataset.id);
+  });
+}
+
+// ============================================================
+// Event Detection: Fatigue & Breakthrough (global across all paths)
+// ============================================================
+function detectEvents(pathStates) {
+  const newEvents = [];
+
+  for (const [pid, state] of Object.entries(pathStates)) {
+    if (state.finished) continue;
+    const p = state.online_panic;
+    const inv = state.store_inventory;
+    const ceo = state.ceo_perception;
+    const pathLabel = `路径${pid.slice(-1).toUpperCase()}`;
+
+    if (prevPanicLevel[pid] === undefined) prevPanicLevel[pid] = p || 0.3;
+    if (prevInventoryLevel[pid] === undefined) prevInventoryLevel[pid] = inv || 0.8;
+
+    const prevP = prevPanicLevel[pid];
+    const prevInv = prevInventoryLevel[pid];
+
+    if (prevP < 0.5 && p >= 0.5) {
+      newEvents.push({ type: 'fatigue', icon: '⚠️', msg: `${pathLabel} 社交媒体恐慌加速累积`, meta: `恐慌 ${p.toFixed(2)}，跨层传导即将加速` });
+    }
+    if (prevP < 0.7 && p >= 0.7) {
+      newEvents.push({ type: 'fatigue', icon: '🔥', msg: `${pathLabel} 恐慌逼近危险阈值`, meta: `恐慌 ${p.toFixed(2)}，社交层产生显著线下溢出` });
+    }
+    if (prevInv > 0.5 && inv <= 0.5) {
+      newEvents.push({ type: 'fatigue', icon: '📉', msg: `${pathLabel} ${htmlEscape(physicalMetricLabel)}跌破 50%`, meta: `${htmlEscape(physicalMetricLabel)} ${(inv*100).toFixed(1)}%，供应链承压显现` });
+    }
+    if (prevInv > 0.3 && inv <= 0.3) {
+      newEvents.push({ type: 'fatigue', icon: '🟠', msg: `${pathLabel} ${htmlEscape(physicalMetricLabel)}告急：仅剩 30%`, meta: `${htmlEscape(physicalMetricLabel)} ${(inv*100).toFixed(1)}%，断供风险急剧上升` });
+    }
+    if (state.is_supply_disrupted && !eventFeed.some(e => e.msg.includes(`${pathLabel} 供应链击穿`))) {
+      newEvents.push({ type: 'breakthrough', icon: '💥', msg: `${pathLabel} 供应链击穿`, meta: `断供触发，反噬闭环即将启动` });
+    }
+    if (state.is_crisis_triggered && !eventFeed.some(e => e.msg.includes(`${pathLabel} 系统性失明`))) {
+      newEvents.push({ type: 'breakthrough', icon: '🚨', msg: `${pathLabel} 系统性失明警报触发`, meta: `${htmlEscape(physicalMetricLabel)} ${inv.toFixed(2)} / CEO感知 ${ceo.toFixed(2)} → 子弹时间暂停` });
+    }
+
+    prevPanicLevel[pid] = p;
+    prevInventoryLevel[pid] = inv;
+  }
+
+  for (const ev of newEvents) { ev.step = globalStep; }
+  return newEvents;
+}
+
+function renderEventFeed() {
+  const body = document.getElementById('eventFeedBody');
+  const badge = document.getElementById('feedBadge');
+  const dot = document.getElementById('feedDot');
+  body.innerHTML = '';
+  badge.textContent = eventFeed.length;
+  const hasBreakthrough = eventFeed.some(e => e.type === 'breakthrough');
+  dot.className = 'dot' + (hasBreakthrough ? ' active' : '');
+  if (eventFeed.length === 0) {
+    body.textContent = '';
+    body.appendChild(document.createTextNode('暂无异常事件'));
+    return;
+  }
+  const display = [...eventFeed].reverse().slice(0, 50);
+  for (const ev of display) {
+    const item = document.createElement('div');
+    item.className = 'event-item ' + ev.type;
+    item.innerHTML = `<span class="e-icon">${ev.icon}</span><div class="e-body"><div class="e-msg">${ev.msg}</div><div class="e-meta">Step ${ev.step} · ${ev.meta}</div></div>`;
+    body.appendChild(item);
+  }
+}
+
+// ============================================================
+// Brand Config Management
+// ============================================================
+function addBrand() {
+  if (brandConfigs.length >= 5) {
+    showToast('最多支持 5 个品牌', false);
+    return;
+  }
+  brandConfigs.push({
+    brand_name: '品牌' + (brandConfigs.length + 2),
+    crisis: '',
+    persona: document.getElementById('initKOL').value,
+    modality: document.getElementById('initAttack').value,
+  });
+  renderBrandConfigs();
+}
+
+function removeBrand(idx) {
+  brandConfigs.splice(idx, 1);
+  renderBrandConfigs();
+}
+
+function removeAllBrands() {
+  brandConfigs = [];
+  renderBrandConfigs();
+}
+
+function htmlEscape(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderBrandConfigs() {
+  const container = document.getElementById('brandConfigsContainer');
+  const btnAdd = document.getElementById('btnAddBrand');
+  const btnRemoveAll = document.getElementById('btnRemoveAll');
+
+  container.innerHTML = brandConfigs.map((bc, idx) => `
+    <div class="brand-config-row">
+      <input type="text" value="${htmlEscape(bc.brand_name)}" placeholder="品牌名称"
+             onchange="brandConfigs[${idx}].brand_name=this.value">
+      <input type="text" class="brand-crisis" value="${htmlEscape(bc.crisis)}" placeholder="危机事件（如：冷链断裂）"
+             onchange="brandConfigs[${idx}].crisis=this.value">
+      <select onchange="brandConfigs[${idx}].persona=this.value">
+        <option value="科技扒皮王" ${bc.persona==='科技扒皮王'?'selected':''}>科技扒皮王</option>
+        <option value="供应链爆料哥" ${bc.persona==='供应链爆料哥'?'selected':''}>供应链爆料哥</option>
+        <option value="野路子财经" ${bc.persona==='野路子财经'?'selected':''}>野路子财经</option>
+        <option value="数码老法师" ${bc.persona==='数码老法师'?'selected':''}>数码老法师</option>
+      </select>
+      <select onchange="brandConfigs[${idx}].modality=this.value">
+        <option value="TEXT" ${bc.modality==='TEXT'?'selected':''}>TEXT</option>
+        <option value="IMAGE_PROOF" ${bc.modality==='IMAGE_PROOF'?'selected':''}>IMAGE</option>
+        <option value="MEME" ${bc.modality==='MEME'?'selected':''}>MEME</option>
+        <option value="VIDEO" ${bc.modality==='VIDEO'?'selected':''}>VIDEO</option>
+      </select>
+      <button type="button" class="btn-brand-remove" onclick="removeBrand(${idx})">X</button>
+    </div>
+  `).join('');
+
+  btnAdd.style.display = brandConfigs.length >= 5 ? 'none' : '';
+  btnRemoveAll.style.display = brandConfigs.length > 0 ? '' : 'none';
+}
+
+// ============================================================
+// CEO Preview Confirmation
+// ============================================================
+let ceoPreviewPersonas = [];
+
+// ── 行业数据 & 切换 (GB/T 4754-2017) ──
+const CEO_INDUSTRY_TREE = [
+  { code:'A', name:'农、林、牧、渔业', metric:'门店库存率', children:[] },
+  { code:'B', name:'采矿业', metric:'门店库存率', children:[] },
+  { code:'C', name:'制造业', metric:'门店库存率', children:[
+    {code:'C13',name:'农副食品加工业',metric:'门店库存率'},{code:'C14',name:'食品制造业',metric:'门店库存率'},
+    {code:'C15',name:'酒、饮料和精制茶制造业',metric:'门店库存率'},{code:'C17',name:'纺织业',metric:'门店库存率'},
+    {code:'C18',name:'纺织服装、服饰业',metric:'门店库存率'},{code:'C19',name:'皮革、毛皮、羽毛及其制品和制鞋业',metric:'门店库存率'},
+    {code:'C21',name:'家具制造业',metric:'门店库存率'},{code:'C23',name:'印刷和记录媒介复制业',metric:'门店库存率'},
+    {code:'C24',name:'文教、工美、体育和娱乐用品制造业',metric:'门店库存率'},
+    {code:'C25',name:'石油、煤炭及其他燃料加工业',metric:'门店库存率'},
+    {code:'C26',name:'化学原料和化学制品制造业',metric:'门店库存率'},{code:'C27',name:'医药制造业',metric:'门诊预约率'},
+    {code:'C28',name:'化学纤维制造业',metric:'门店库存率'},{code:'C29',name:'橡胶和塑料制品业',metric:'门店库存率'},
+    {code:'C30',name:'非金属矿物制品业',metric:'门店库存率'},{code:'C31',name:'黑色金属冶炼和压延加工业',metric:'门店库存率'},
+    {code:'C32',name:'有色金属冶炼和压延加工业',metric:'门店库存率'},{code:'C33',name:'金属制品业',metric:'门店库存率'},
+    {code:'C34',name:'通用设备制造业',metric:'门店库存率'},{code:'C35',name:'专用设备制造业',metric:'门店库存率'},
+    {code:'C36',name:'汽车制造业',metric:'门店库存率'},{code:'C37',name:'铁路、船舶、航空航天和其他运输设备制造业',metric:'门店库存率'},
+    {code:'C38',name:'电气机械和器材制造业',metric:'门店库存率'},{code:'C39',name:'计算机、通信和其他电子设备制造业',metric:'日活用户留存率'},
+    {code:'C40',name:'仪器仪表制造业',metric:'日活用户留存率'},{code:'C41',name:'其他制造业',metric:'门店库存率'}
+  ]},
+  { code:'D', name:'电力、热力、燃气及水生产和供应业', metric:'门店库存率', children:[] },
+  { code:'E', name:'建筑业', metric:'在售项目去化率', children:[] },
+  { code:'F', name:'批发和零售业', metric:'门店库存率', children:[] },
+  { code:'G', name:'交通运输、仓储和邮政业', metric:'准时送达率', children:[] },
+  { code:'H', name:'住宿和餐饮业', metric:'门店库存率', children:[] },
+  { code:'I', name:'信息传输、软件和信息技术服务业', metric:'日活用户留存率', children:[] },
+  { code:'J', name:'金融业', metric:'客户资产留存率', children:[] },
+  { code:'K', name:'房地产业', metric:'在售项目去化率', children:[] },
+  { code:'L', name:'租赁和商务服务业', metric:'日活用户留存率', children:[] },
+  { code:'M', name:'科学研究和技术服务业', metric:'日活用户留存率', children:[] },
+  { code:'N', name:'水利、环境和公共设施管理业', metric:'门店库存率', children:[] },
+  { code:'O', name:'居民服务、修理和其他服务业', metric:'门店库存率', children:[] },
+  { code:'P', name:'教育', metric:'学员留存率', children:[] },
+  { code:'Q', name:'卫生和社会工作', metric:'门诊预约率', children:[] },
+  { code:'R', name:'文化、体育和娱乐业', metric:'订阅留存率', children:[] }
+];
+const CEO_INDUSTRY_METRIC = {};
+CEO_INDUSTRY_TREE.forEach(g => {
+  CEO_INDUSTRY_METRIC[g.code] = g.metric;
+  g.children.forEach(c => { CEO_INDUSTRY_METRIC[c.code] = c.metric; });
+});
+
+function renderIndustryDropdown(filter) {
+  const dd = document.getElementById('industryDropdown');
+  let html = '';
+  const q = (filter || '').toLowerCase();
+  for (const gate of CEO_INDUSTRY_TREE) {
+    const gateMatch = gate.code.toLowerCase().includes(q) || gate.name.toLowerCase().includes(q);
+    let childHtml = '';
+    let childMatch = false;
+    for (const cl of gate.children) {
+      if (!q || cl.code.toLowerCase().includes(q) || cl.name.toLowerCase().includes(q)) {
+        childHtml += `<div class="ic-class" onclick="selectCeoIndustry('${cl.code}')">
+          <span class="ic-code">${cl.code}</span>${cl.name}</div>`;
+        childMatch = true;
+      }
+    }
+    if (gateMatch || childMatch) {
+      html += `<div class="ic-gate" onclick="selectCeoIndustry('${gate.code}')">
+        <span class="ic-code">${gate.code}</span>${gate.name}</div>`;
+      html += childHtml;
+    }
+  }
+  dd.innerHTML = html || '<div class="ic-no-result">无匹配行业</div>';
+}
+
+function showIndustryDropdown() {
+  // 聚焦时展示全部行业列表，避免初始 display 值（如 "C14 食品制造业"）被作为 filter 导致无匹配
+  renderIndustryDropdown('');
+  document.getElementById('industryDropdown').style.display = '';
+}
+
+function filterIndustryOptions() {
+  renderIndustryDropdown(document.getElementById('industrySearch').value);
+  document.getElementById('industryDropdown').style.display = '';
+}
+
+function selectCeoIndustry(code) {
+  const dd = document.getElementById('industryDropdown');
+  const inp = document.getElementById('industrySearch');
+  const hidden = document.getElementById('initIndustry');
+  let display = code;
+  for (const gate of CEO_INDUSTRY_TREE) {
+    if (gate.code === code) { display = code + ' ' + gate.name; break; }
+    for (const cl of gate.children) {
+      if (cl.code === code) { display = code + ' ' + cl.name; break; }
+    }
+  }
+  hidden.value = code;
+  inp.value = display;
+  dd.style.display = 'none';
+  onCEOIndustryChange();
+}
+
+document.addEventListener('click', function(e) {
+  const cb = document.getElementById('industryCombobox');
+  if (cb && !cb.contains(e.target)) {
+    document.getElementById('industryDropdown').style.display = 'none';
+  }
+});
+
+function onCEOIndustryChange() {
+  const code = document.getElementById('initIndustry').value;
+  const hint = document.getElementById('ceoIndustryMetricHint');
+  if (code && CEO_INDUSTRY_METRIC[code]) {
+    hint.textContent = '物理指标: ' + CEO_INDUSTRY_METRIC[code];
+    hint.style.display = '';
+  } else {
+    hint.textContent = '';
+    hint.style.display = 'none';
+  }
+  if (typeof window.updatePhysicalMetricLabels === 'function') {
+    window.updatePhysicalMetricLabels(code);
+  }
+}
+setTimeout(() => onCEOIndustryChange(), 100);
+
+async function ceoTriggerPreview() {
+  const brand = document.getElementById('initBrand').value.trim();
+  const event = document.getElementById('initTitle').value.trim();
+  const industryCode = document.getElementById('initIndustry').value;
+  if (!brand || !event) {
+    showToast('请先填写目标品牌和事件标题', false);
+    return;
+  }
+  if (!industryCode) {
+    showToast('请先选择行业', false);
+    return;
+  }
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({ target_brand: brand, event_hint: event, industry_code: industryCode, top_n: 3 })
+    });
+    const data = await resp.json();
+    if (data.status !== 'ok') { showToast('预览失败', false); return; }
+    ceoPreviewPersonas = data.personas || [];
+    renderCEOPreview(ceoPreviewPersonas);
+    document.getElementById('ceoPreviewArea').style.display = '';
+  } catch (e) { showToast('请求失败', false); }
+}
+
+function renderCEOPreview(personas) {
+  var html = '';
+  personas.forEach(function(p, idx) {
+    var firstStep = (p.dialogues || [])[0];
+    var snippet = '';
+    if (firstStep && firstStep.paragraphs) {
+      snippet = firstStep.paragraphs.slice(0, 2).map(function(para) {
+        return '<p style="margin:2px 0;font-size:11px;color:#8892b0">' + htmlEscape(para.substring(0, 100)) + '…</p>';
+      }).join('');
+    }
+    html += '<div style="margin-bottom:8px;padding:8px;background:#1a1a2e;border:1px solid ' +
+      (idx === 0 ? '#f59e0b' : '#2a2a4a') + ';border-radius:6px">' +
+      '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:4px">' +
+      '<input type="checkbox" class="ceo-persona-check" value="' + idx + '" ' + (idx === 0 ? 'checked' : '') + '>' +
+      '<b style="color:#e0e0e0;font-size:12px">' + htmlEscape(p.persona_name) + '</b>' +
+      '<span style="font-size:10px;color:#8892b0">冲击系数 ' + p.base_shock.toFixed(3) + '</span>' +
+      '</label>' + snippet + '</div>';
+  });
+  document.getElementById('ceoPreviewPersonas').innerHTML = html ||
+    '<div style="color:var(--text-muted);font-size:12px">未匹配到人设</div>';
+}
+
+function ceoConfirmStart() {
+  var checks = document.querySelectorAll('.ceo-persona-check:checked');
+  var selected = [];
+  checks.forEach(function(cb) {
+    var idx = parseInt(cb.value);
+    if (ceoPreviewPersonas[idx]) selected.push(ceoPreviewPersonas[idx]);
+  });
+  if (selected.length === 0) { showToast('请至少选择一个人设', false); return; }
+  document.getElementById('initKOL').value = selected[0].persona_id;
+  document.getElementById('ceoPreviewArea').style.display = 'none';
+  initSimulation();
+}
+
+function ceoCancelPreview() {
+  document.getElementById('ceoPreviewArea').style.display = 'none';
+  ceoPreviewPersonas = [];
+}
+
+function updatePhysicalMetricLabels(data) {
+  var stepResult = null;
+  if (data.results) {
+    for (var pid in data.results) {
+      if (data.results[pid] && data.results[pid].step_result) {
+        stepResult = data.results[pid].step_result; break;
+      }
+    }
+  }
+  if (stepResult && stepResult.physical_metric_label) {
+    physicalMetricLabel = stepResult.physical_metric_label;
+    physicalMetricName = stepResult.physical_metric_name || '门店库存率';
+    var el = document.getElementById('chartInventoryLabel');
+    if (el) el.textContent = physicalMetricLabel + '趋势对比';
+  }
+}
+
+// ============================================================
+// Init
+// ============================================================
+async function initSimulation() {
+  const title = document.getElementById('initTitle').value.trim();
+  const desc = document.getElementById('initDesc').value.trim();
+  const brand = document.getElementById('initBrand').value.trim();
+  const kolPersona = document.getElementById('initKOL').value;
+  const attackModality = document.getElementById('initAttack').value;
+  const industryCode = document.getElementById('initIndustry').value;
+
+  if (!title) return showToast('请输入事件标题', false);
+  if (!industryCode) return showToast('请先选择行业', false);
+  if (selectedPresets.length === 0) return showToast('请至少选择一条推演路径', false);
+
+  // Determine if multi-brand mode
+  multiBrandMode = brandConfigs.length >= 2;
+
+  // Path configs based on presets
+  const presetConfigs = {
+    '激进修复': { ceo_response: 'SHORT_VIDEO', name: '激进修复' },
+    '保守维稳': { ceo_response: 'TEXT_STATEMENT', name: '保守维稳' },
+    '创新破局': { ceo_response: 'MEME_SELF_DEPRECATING', name: '创新破局' },
+  };
+
+  const paths = selectedPresets.map((preset, idx) => {
+    const cfg = presetConfigs[preset] || { ceo_response: 'TEXT_STATEMENT', name: preset };
+    const letters = ['A', 'B', 'C', 'D', 'E'];
+    return {
+      id: `path_${letters[idx] || idx}`,
+      name: cfg.name,
+      target_brand: brand || '绿源生鲜',
+      event_hint: title,
+      ceo_response: cfg.ceo_response,
+      kol_persona: kolPersona,
+      attack_modality: attackModality,
+      industry_code: industryCode,
+    };
+  });
+
+  // Build request body
+  const reqBody = { paths, industry_code: industryCode };
+  if (multiBrandMode) {
+    reqBody.brands = [
+      { id: 'b0', brand_name: brand || '绿源生鲜', crisis: title, persona: kolPersona, modality: attackModality, industry_code: industryCode },
+      ...brandConfigs.map((bc, i) => ({
+        id: 'b' + (i + 1),
+        brand_name: bc.brand_name,
+        crisis: bc.crisis || title,
+        persona: bc.persona,
+        modality: bc.modality,
+        industry_code: industryCode,
+      })),
+    ];
+  }
+
+  showToast(multiBrandMode
+    ? `正在初始化 ${reqBody.brands.length} 品牌 × ${paths.length} 路径推演...`
+    : '正在初始化推演路径...', true);
+
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/init`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify(reqBody),
+    });
+    const data = await resp.json();
+
+    if (data.status === 'ok') {
+      pathsData = {};
+      pathStates = {};
+      stepHistory = [];
+      globalStep = 0;
+      allFinished = false;
+      eventFeed = [];
+      prevPanicLevel = {};
+      prevInventoryLevel = {};
+      brandStates = {};
+
+      paths.forEach(p => { pathsData[p.id] = p; });
+
+      document.getElementById('initOverlay').style.display = 'none';
+      document.getElementById('btnStepAll').disabled = false;
+      document.getElementById('globalStep').textContent = '0';
+      document.getElementById('globalStatus').textContent = '就绪';
+      document.getElementById('waitingIndicator').style.display = 'none';
+
+      // 更新动态指标标签
+      updatePhysicalMetricLabels(data);
+
+      showToast(`${data.path_count} 条推演路径初始化完成`, true);
+      renderEventFeed();
+      refreshAllStates();
+      // 初始化隐藏保存按钮，加载回放列表
+      document.getElementById('btnSaveReplay').style.display = 'none';
+      refreshReplayList();
+    } else {
+      showToast(`初始化失败: ${data.message || '未知错误'}`, false);
+    }
+  } catch (err) {
+    showToast(`API 连接失败: ${err.message}`, false);
+  }
+}
+
+// ============================================================
+// Step All
+// ============================================================
+async function stepAll() {
+  if (allFinished || replayMode) return;
+
+  document.getElementById('btnStepAll').disabled = true;
+  document.getElementById('btnDecideAll').disabled = true;
+  document.getElementById('globalStatus').textContent = '推演中...';
+  document.getElementById('waitingIndicator').style.display = 'none';
+
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/step_all`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+    const data = await resp.json();
+
+    globalStep++;
+
+    // Build step row for table
+    const stepRow = { step: globalStep };
+    let anyPaused = false;
+
+    for (const [pid, result] of Object.entries(data.results)) {
+      if (result.finished) {
+        pathStates[pid] = {
+          ...pathStates[pid],
+          finished: true,
+          reason: result.reason || 'crisis_triggered',
+          is_crisis_triggered: result.reason === 'crisis_triggered',
+          is_paused: false,
+        };
+        stepRow[pid] = { finished: true, reason: result.reason };
+      } else if (result.step_result) {
+        const sr = result.step_result;
+
+        // Update dynamic labels on first response
+        if (sr.physical_metric_label) {
+          physicalMetricLabel = sr.physical_metric_label;
+          physicalMetricName = sr.physical_metric_name || '门店库存率';
+          const chartLabel = document.getElementById('chartInventoryLabel');
+          if (chartLabel) chartLabel.textContent = physicalMetricLabel + '趋势对比';
+        }
+
+        pathStates[pid] = {
+          ...pathStates[pid],
+          online_panic: sr.online_panic,
+          store_inventory: sr.store_inventory,
+          ceo_perception: sr.ceo_perception,
+          is_supply_disrupted: sr.is_supply_disrupted,
+          is_crisis_triggered: sr.is_crisis_triggered || false,
+          is_paused: result.paused,
+          finished: false,
+          current_strategy: sr.current_strategy,
+          phase_logs: sr.phase_logs || [],
+          kol_shock: sr.kol_shock,
+          defense_result: sr.defense_result,
+        };
+        stepRow[pid] = sr;
+        if (result.paused) anyPaused = true;
+      }
+
+      // Capture per-brand results from brand_results
+      if (result.brand_results) {
+        for (const [bid, bstate] of Object.entries(result.brand_results)) {
+          brandStates[bid] = { ...brandStates[bid], ...bstate };
+        }
+      }
+    }
+
+    // Capture spillover events from server
+    if (data.spillover_events && data.spillover_events.length > 0) {
+      for (const sev of data.spillover_events) {
+        eventFeed.push({
+          type: 'spillover',
+          icon: '🔶',
+          msg: `交叉感染: ${htmlEscape(sev.from)} → ${htmlEscape(sev.to)}`,
+          meta: `恐慌传染 +${(sev.panic_spread || 0).toFixed(2)} · ${htmlEscape(sev.reason || '品牌间传播')}`,
+          step: globalStep,
+        });
+      }
+    }
+
+    stepHistory.push(stepRow);
+
+    // Detect fatigue/breakthrough events
+    const newEvents = detectEvents(pathStates);
+    if (newEvents.length > 0) {
+      eventFeed.push(...newEvents);
+    }
+
+    // Check if all finished
+    const activePaths = Object.keys(pathStates).filter(pid => !pathStates[pid].finished);
+    if (activePaths.length === 0) {
+      allFinished = true;
+      document.getElementById('btnStepAll').disabled = true;
+      document.getElementById('btnDecideAll').disabled = true;
+      document.getElementById('globalStatus').textContent = '全部结束';
+      document.getElementById('waitingIndicator').style.display = 'none';
+      // Auto-save replay on completion
+      (async () => {
+        try {
+          const apiKey = getApiKey();
+          const r = await fetch(`${API_BASE}/api/replay/save`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const j = await r.json();
+          if (j.status === 'ok') {
+            showToast(`推演完成，回放已自动保存: ${j.filename}`, true);
+            refreshReplayList();
+          }
+        } catch(e) { console.warn('Auto-save replay failed:', e); }
+      })();
+    } else if (anyPaused) {
+      document.getElementById('globalStatus').textContent = '等待CEO决策';
+      document.getElementById('waitingIndicator').style.display = 'inline';
+      document.getElementById('btnDecideAll').disabled = false;
+    } else {
+      document.getElementById('globalStatus').textContent = '就绪';
+    }
+
+    document.getElementById('globalStep').textContent = globalStep;
+    // 强制交互闭环：有路径等待决策时禁止继续推进
+    document.getElementById('btnStepAll').disabled = anyPaused;
+
+    // 推演步数 > 0 时显示保存回放按钮
+    if (globalStep > 0) {
+      document.getElementById('btnSaveReplay').style.display = 'inline-flex';
+    }
+
+    renderEventFeed();
+    renderPathCards();
+    renderStepTable();
+
+  } catch (err) {
+    showToast(`推演失败: ${err.message}`, false);
+    document.getElementById('btnStepAll').disabled = false;
+    document.getElementById('btnDecideAll').disabled = false;
+  }
+}
+
+// ============================================================
+// Submit Decisions
+// ============================================================
+async function submitDecisions() {
+  if (replayMode) return;
+  const decisions = {};
+
+  for (const pid of Object.keys(pathsData)) {
+    const state = pathStates[pid];
+    if (!state || state.finished) continue;
+    if (!state.is_paused) continue;
+
+    const strategyName = document.getElementById(`strategy_${pid}`)?.value || '默认策略';
+    const description = document.getElementById(`desc_${pid}`)?.value || '';
+    const ceoResponse = document.getElementById(`ceo_resp_${pid}`)?.value || pathsData[pid].ceo_response;
+
+    decisions[pid] = {
+      strategy_name: strategyName,
+      description: description,
+      ceo_response: ceoResponse,
+    };
+  }
+
+  if (Object.keys(decisions).length === 0) {
+    showToast('没有等待决策的路径', false);
+    return;
+  }
+
+  document.getElementById('btnDecideAll').disabled = true;
+  document.getElementById('globalStatus').textContent = '提交决策中...';
+
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/decide_all`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({ decisions }),
+    });
+    const data = await resp.json();
+
+    if (data.status === 'ok') {
+      // Update local states
+      for (const pid of Object.keys(decisions)) {
+        if (pathStates[pid]) {
+          pathStates[pid].is_paused = false;
+          pathStates[pid].current_strategy = decisions[pid].strategy_name;
+        }
+      }
+
+      document.getElementById('globalStatus').textContent = '决策已提交，自动推进中...';
+      document.getElementById('waitingIndicator').style.display = 'none';
+      document.getElementById('btnStepAll').disabled = false;
+
+      showToast('决策已提交，自动继续推演', true);
+      renderPathCards();
+      // 提交决策后自动推进到下一轮，无需手动点击
+      setTimeout(() => stepAll(), 800);
+    } else {
+      showToast(`提交失败: ${data.message || '未知错误'}`, false);
+      document.getElementById('btnDecideAll').disabled = false;
+    }
+  } catch (err) {
+    showToast(`提交失败: ${err.message}`, false);
+    document.getElementById('btnDecideAll').disabled = false;
+  }
+}
+
+// ============================================================
+// Generate Report
+// ============================================================
+async function generateReport() {
+  showToast('正在生成对比报告...', true);
+
+  const apiKey = localStorage.getItem('argus_api_key') || 'argus-local-dev-key';
+  try {
+    const resp = await fetch(`${API_BASE}/api/report`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+    const data = await resp.json();
+
+    if (data.status === 'ok') {
+      document.getElementById('reportMsg').textContent = `报告已保存至: ${data.report_path}`;
+      document.getElementById('reportModal').style.display = 'flex';
+    } else {
+      showToast(`报告生成失败: ${data.message || ''}`, false);
+    }
+  } catch (err) {
+    showToast(`报告生成失败: ${err.message}`, false);
+  }
+}
+
+function closeReportModal() {
+  document.getElementById('reportModal').style.display = 'none';
+}
+
+// ============================================================
+// Reset
+// ============================================================
+async function resetSim() {
+  exitReplayMode();
+  try {
+    const apiKey = getApiKey();
+    const r = await fetch(`${API_BASE}/api/reset`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    if (data.status !== 'ok') throw new Error(data.message || '重置失败');
+    
+    pathStates = {};
+    stepHistory = [];
+    globalStep = 0;
+    allFinished = false;
+    eventFeed = [];
+    prevPanicLevel = {};
+    prevInventoryLevel = {};
+    brandStates = {};
+    document.getElementById('btnStepAll').disabled = false;
+    document.getElementById('btnDecideAll').disabled = true;
+    document.getElementById('globalStep').textContent = '0';
+    document.getElementById('globalStatus').textContent = '就绪';
+    document.getElementById('waitingIndicator').style.display = 'none';
+    document.getElementById('btnSaveReplay').style.display = 'none';
+    showToast('已重置所有路径', true);
+    renderEventFeed();
+    renderPathCards();
+    renderStepTable();
+  } catch (err) {
+    showToast(`重置失败: ${err.message}`, false);
+  }
+}
+
+// ============================================================
+// Refresh States (polling)
+// ============================================================
+async function refreshAllStates() {
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/state_all`, {
+      headers: { 'X-API-Key': apiKey }
+    });
+    const data = await resp.json();
+
+    if (data.paths) {
+      for (const [pid, state] of Object.entries(data.paths)) {
+        pathStates[pid] = {
+          ...pathStates[pid],
+          ...state,
+        };
+      }
+      renderPathCards();
+    }
+  } catch (err) {
+    // Silently fail for polling
+  }
+}
+
+// ============================================================
+// System Suggestion (based on path state)
+// ============================================================
+function getSystemSuggestion(state) {
+  const panic = state.online_panic || 0;
+  const inventory = state.store_inventory || 0;
+  const disrupted = !!state.is_supply_disrupted;
+
+  if (panic > 0.6 && disrupted) {
+    return {
+      strategy: '激进修复',
+      ceoResponse: 'SHORT_VIDEO',
+      reason: '恐慌高涨且供应链已断裂，需CEO出镜直面危机',
+    };
+  }
+  if (panic >= 0.3 && panic <= 0.6) {
+    return {
+      strategy: '保守维稳',
+      ceoResponse: 'TEXT_STATEMENT',
+      reason: '恐慌可控，采用稳健文本声明以争取时间',
+    };
+  }
+  if (panic < 0.3 && inventory > 0.6) {
+    return {
+      strategy: '创新破局',
+      ceoResponse: 'MEME_SELF_DEPRECATING',
+      reason: '形势平稳，黑色幽默可化解敌意并建立品牌亲和力',
+    };
+  }
+  return {
+    strategy: '激进修复',
+    ceoResponse: 'IMAGE_PROOF',
+    reason: '局势不明朗，发布实锤证据争取主动',
+  };
+}
+
+// ============================================================
+// Render Path Cards
+// ============================================================
+function renderPathCards() {
+  const grid = document.getElementById('pathGrid');
+  const pathIds = Object.keys(pathsData);
+
+  if (pathIds.length === 0) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">请先在上方配置并初始化推演路径</div>';
+    return;
+  }
+
+  grid.innerHTML = pathIds.map(pid => renderPathCard(pid)).join('');
+}
+
+function renderPathCard(pid) {
+  const cfg = pathsData[pid];
+  const state = pathStates[pid] || {};
+  const name = cfg.name || pid;
+  const isWaiting = state.is_paused && !state.finished;
+  const isCrisis = state.is_crisis_triggered || state.finished;
+  const isFinished = state.finished;
+
+  let cardClass = '';
+  if (isCrisis && state.is_crisis_triggered) cardClass = 'crisis';
+  else if (isWaiting) cardClass = 'waiting';
+  else if (isFinished) cardClass = 'finished';
+
+  // Badge
+  let badgeText = '就绪';
+  let badgeClass = 'running';
+  if (isCrisis && state.is_crisis_triggered) { badgeText = '警报触发'; badgeClass = 'crisis'; }
+  else if (isWaiting) { badgeText = '等待决策'; badgeClass = 'waiting'; }
+  else if (isFinished) { badgeText = '已结束'; badgeClass = 'finished'; }
+
+  // Metrics
+  const panic = state.online_panic != null ? state.online_panic.toFixed(3) : '0.300';
+  const inventory = state.store_inventory != null ? state.store_inventory.toFixed(3) : '0.800';
+  const ceo = state.ceo_perception != null ? state.ceo_perception.toFixed(3) : '0.100';
+  const disrupted = state.is_supply_disrupted;
+  const strategy = state.current_strategy || cfg.ceo_response || '-';
+
+  // Progress widths
+  const panicW = Math.round((state.online_panic || 0.3) * 100);
+  const invW = Math.round((state.store_inventory || 0.8) * 100);
+  const ceoW = Math.round((state.ceo_perception || 0.1) * 100);
+
+  // Step dots
+  const stepCount = globalStep;
+  let dotsHtml = '';
+  for (let i = 1; i <= Math.min(stepCount, 10); i++) {
+    const isC = state.is_crisis_triggered && !state.is_paused;
+    dotsHtml += `<div class="progress-dot ${isC ? 'crisis-dot' : 'done'}"></div>`;
+  }
+  if (stepCount > 10) dotsHtml += `<span style="font-size:10px;color:var(--text-muted)">+${stepCount-10}</span>`;
+
+  // Phase 6b logs
+  const phaseLogs = state.phase_logs || [];
+  const log6b = phaseLogs.filter(l => l.phase === '6b');
+
+  // Defense result info
+  const defenseInfo = state.defense_result
+    ? `net=${state.defense_result.net_impact?.toFixed(2) || '-'}`
+    : '';
+
+  // System suggestion (only when paused)
+  const suggestion = isWaiting ? getSystemSuggestion(state) : null;
+
+  return `
+  <div class="path-card ${cardClass}" id="card_${pid}">
+    <div class="path-header">
+      <h3>
+        <span style="color:var(--accent-light)">路径${pid.slice(-1).toUpperCase()}:</span> ${htmlEscape(name)}
+      </h3>
+      <span class="badge ${badgeClass}">${badgeText}</span>
+    </div>
+
+    <div class="path-metrics">
+      <div class="metric">
+        <span class="m-label">恐慌指数</span>
+        <span class="m-value panic${state.online_panic > 0.7 ? ' panic-low' : ''}">${panic}</span>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill panic" style="width:${panicW}%"></div></div></div>
+      </div>
+      <div class="metric">
+        <span class="m-label">库存率</span>
+        <span class="m-value inventory">${inventory}</span>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill inventory" style="width:${invW}%"></div></div></div>
+      </div>
+      <div class="metric">
+        <span class="m-label">CEO 感知</span>
+        <span class="m-value ceo${state.ceo_perception < 0.4 ? ' ceo-low' : ''}">${ceo}</span>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill ceo" style="width:${ceoW}%"></div></div></div>
+      </div>
+      <div class="metric">
+        <span class="m-label">供应链</span>
+        <span class="m-value ${disrupted ? 'supply-bad' : 'supply-ok'}">${disrupted ? '断供' : '正常'}</span>
+        <div style="font-size:10px;color:var(--text-muted);margin-top:2px">策略: ${htmlEscape(strategy)}</div>
+        ${defenseInfo ? `<div style="font-size:9px;color:var(--purple)">防御: ${defenseInfo}</div>` : ''}
+      </div>
+    </div>
+
+    ${multiBrandMode ? renderBrandSubCards() : ''}
+
+    ${stepCount > 0 ? `<div style="padding:0 16px 8px">步数: ${stepCount} <div class="progress-steps">${dotsHtml}</div></div>` : ''}
+
+    ${isCrisis ? `<div style="padding:8px 16px;color:var(--danger);font-size:12px;font-weight:700;">系统强制暂停 — 临界点已触发</div>` : ''}
+
+    <div class="decision-panel">
+      <h4>CEO 决策面板</h4>
+      ${suggestion ? `
+      <div class="suggestion-block">
+        <div class="suggestion-label">系统建议</div>
+        <div class="suggestion-content">
+          推荐策略: <span class="s-highlight">${htmlEscape(suggestion.strategy)}</span> | 
+          响应方式: <span class="s-highlight">${htmlEscape(suggestion.ceoResponse)}</span>
+          <div class="s-reason">${htmlEscape(suggestion.reason)}</div>
+        </div>
+      </div>` : ''}
+      <select id="strategy_${pid}">
+        <option value="激进修复">激进修复</option>
+        <option value="保守维稳">保守维稳</option>
+        <option value="创新破局">创新破局</option>
+        <option value="拖延观望">拖延观望</option>
+      </select>
+      <select id="ceo_resp_${pid}">
+        <option value="TEXT_STATEMENT">文本声明</option>
+        <option value="IMAGE_PROOF">图片实锤</option>
+        <option value="MEME_SELF_DEPRECATING">Meme自黑</option>
+        <option value="SHORT_VIDEO">短视频</option>
+      </select>
+      <textarea id="desc_${pid}" placeholder="描述本轮CEO具体动作..."></textarea>
+    </div>
+
+    ${log6b.length > 0 ? `
+    <div class="phase-logs-toggle" onclick="togglePhaseLogs('logs_${pid}')">
+      &#9654; Phase 6b 校验日志 (${log6b.length}条)
+    </div>
+    <div class="phase-logs-body" id="logs_${pid}">
+      ${log6b.map(l => `
+        <div class="phase-log-item">
+          <span class="pl-phase">6b</span>
+          <span class="pl-name">MasterScheduler校验</span>
+          <span class="pl-detail">${Object.entries(l).filter(([k]) => !['phase','name'].includes(k)).map(([k,v]) => `${k}: ${htmlEscape(String(v))}`).join(', ')}</span>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  </div>`;
+}
+
+function togglePhaseLogs(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+
+// ============================================================
+// Multi-Brand Sub Cards & Arrows
+// ============================================================
+function renderBrandSubCards() {
+  const allBrands = ['b0', ...brandConfigs.map((_, i) => 'b' + (i + 1))];
+  if (allBrands.length === 0) return '';
+
+  const cardsHtml = allBrands.map((bid, idx) => {
+    const bc = idx === 0
+      ? { brand_name: document.getElementById('initBrand').value || '品牌1' }
+      : (brandConfigs[idx - 1] || { brand_name: '品牌' + (idx + 1) });
+    const bs = brandStates[bid] || {};
+    const panic = bs.online_panic != null ? bs.online_panic.toFixed(3) : '-';
+    const inv = bs.store_inventory != null ? bs.store_inventory.toFixed(3) : '-';
+    const disrupted = bs.is_supply_disrupted;
+    return `
+      <div class="brand-sub-card">
+        <div class="b-name">
+          <span>${htmlEscape(bc.brand_name)}</span>
+          ${disrupted ? '<span style="color:var(--danger);font-size:10px">断供</span>' : '<span style="color:var(--success);font-size:10px">正常</span>'}
+        </div>
+        <div class="b-metrics">
+          <div class="b-metric">
+            <span class="b-label">恐慌</span>
+            <span class="b-value" style="color:var(--danger)">${panic}</span>
+          </div>
+          <div class="b-metric">
+            <span class="b-label">库存</span>
+            <span class="b-value" style="color:var(--orange-accent)">${inv}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Add spillover arrows between brands
+  const arrowsHtml = allBrands.length > 1
+    ? `<div class="brand-arrow">↕ 交叉感染活跃中</div>`
+    : '';
+
+  return `<div class="brand-sub-grid">${cardsHtml}</div>${arrowsHtml}`;
+}
+
+// ============================================================
+// Step Table
+// ============================================================
+function renderStepTable() {
+  const thead = document.getElementById('stepTableHead');
+  const tbody = document.getElementById('stepTableTbody');
+  const empty = document.getElementById('tableEmpty');
+  const pathIds = Object.keys(pathsData);
+
+  if (stepHistory.length === 0) {
+    thead.innerHTML = '';
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+
+  empty.style.display = 'none';
+
+  // Header
+  thead.innerHTML = `
+    <tr>
+      <th class="col-step">Step</th>
+      ${pathIds.map(pid => {
+        const name = pathsData[pid].name || pid;
+        const letter = pid.slice(-1).toUpperCase();
+        return `
+          <th colspan="3">路径${letter}: ${htmlEscape(name)}</th>
+        `;
+      }).join('')}
+    </tr>
+    <tr>
+      <th></th>
+      ${pathIds.map(() => `
+        <th class="col-num">恐慌</th>
+        <th class="col-num">库存</th>
+        <th class="col-num">CEO感知</th>
+      `).join('')}
+    </tr>
+  `;
+
+  // Body
+  tbody.innerHTML = stepHistory.map(row => {
+    return `
+      <tr>
+        <td>${row.step}</td>
+        ${pathIds.map(pid => {
+          const data = row[pid];
+          if (!data || data.finished) {
+            return `<td colspan="3" style="color:var(--text-muted);text-align:center">${
+              data?.reason === 'crisis_triggered' ? '已触发警报' :
+              data?.reason === 'previously_finished' ? '已结束' : '-'
+            }</td>`;
+          }
+          const panic = data.online_panic != null ? data.online_panic.toFixed(3) : '-';
+          const inv = data.store_inventory != null ? data.store_inventory.toFixed(3) : '-';
+          const ceo = data.ceo_perception != null ? data.ceo_perception.toFixed(3) : '-';
+          const pClass = data.online_panic > 0.7 ? 'td-crisis' : '';
+          const cClass = data.ceo_perception < 0.4 ? 'td-crisis' : '';
+          return `
+            <td class="col-num ${pClass}">${panic}</td>
+            <td class="col-num ${data.is_supply_disrupted ? 'td-disrupted' : ''}">${inv}</td>
+            <td class="col-num ${cClass}">${ceo}</td>
+          `;
+        }).join('')}
+      </tr>
+    `;
+  }).join('');
+}
+
+function toggleStepTable() {
+  const body = document.getElementById('stepTableBody');
+  const chevron = document.getElementById('tableChevron');
+  body.classList.toggle('open');
+  chevron.style.transform = body.classList.contains('open') ? 'rotate(0deg)' : 'rotate(-90deg)';
+}
+
+// ============================================================
+// Replay System
+// ============================================================
+let replayData = null;          // {config, step_snapshots, metadata}
+let replayCurrentStep = 0;     // 当前回放步 (0-indexed)
+let replayAutoTimer = null;    // 自动播放定时器
+let replaySpeed = 1;           // 播放速度倍率
+let replayMode = false;        // 是否处于回放模式
+
+function toggleReplay() {
+  const body = document.getElementById('replayBody');
+  const chevron = document.getElementById('replayChevron');
+  body.classList.toggle('open');
+  chevron.style.transform = body.classList.contains('open') ? 'rotate(0deg)' : 'rotate(-90deg)';
+  if (body.classList.contains('open')) {
+    refreshReplayList();
+  }
+}
+
+// ---- Replay List ----
+
+async function refreshReplayList() {
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/replay/list`, { headers: { 'X-API-Key': apiKey } });
+    const data = await resp.json();
+    const select = document.getElementById('replaySelect');
+    select.innerHTML = '<option value="">-- 选择回放文件 --</option>';
+    for (const r of (data.replays || [])) {
+      const label = `${htmlEscape(r.filename)} — ${htmlEscape(r.brand_info || '未知')} (${r.total_steps}步, ${r.saved_at || r.modified_time || ''})`;
+      select.innerHTML += `<option value="${htmlEscape(r.filename)}">${label}</option>`;
+    }
+  } catch (err) {
+    console.error('刷新回放列表失败:', err);
+  }
+}
+
+function onReplaySelect() {
+  const filename = document.getElementById('replaySelect').value;
+  document.getElementById('btnLoadReplay').disabled = !filename;
+  document.getElementById('btnDeleteReplay').disabled = !filename;
+}
+
+// ---- Save Replay ----
+
+async function saveReplay() {
+  try {
+    showToast('正在保存推演回放...', true);
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/replay/save`, { method: 'POST', headers: { 'X-API-Key': apiKey } });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      showToast(`回放已保存: ${data.filename}`, true);
+      await refreshReplayList();
+    } else {
+      showToast(`保存失败: ${data.message || '未知错误'}`, false);
+    }
+  } catch (err) {
+    showToast(`保存失败: ${err.message}`, false);
+  }
+}
+
+// ---- Delete Replay ----
+
+async function deleteReplay() {
+  const filename = document.getElementById('replaySelect').value;
+  if (!filename) return;
+  if (!confirm(`确认删除回放 "${filename}"？`)) return;
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/replay/delete`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({ filename }),
+    });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      showToast(`已删除: ${filename}`, true);
+      await refreshReplayList();
+      exitReplayMode();
+    } else {
+      showToast(`删除失败: ${data.message}`, false);
+    }
+  } catch (err) {
+    showToast(`删除失败: ${err.message}`, false);
+  }
+}
+
+// ---- Load Replay ----
+
+async function loadReplay() {
+  const filename = document.getElementById('replaySelect').value;
+  if (!filename) return;
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/replay/load`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({ filename }),
+    });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      replayData = data;
+      replayCurrentStep = 0;
+      replayMode = true;
+      enterReplayMode();
+      showReplayStep(0);
+      showToast(`已加载回放: ${filename} (${data.metadata.total_steps}步)`, true);
+    } else {
+      showToast(`加载失败: ${data.message || '未知错误'}`, false);
+    }
+  } catch (err) {
+    showToast(`加载失败: ${err.message}`, false);
+  }
+}
+
+function enterReplayMode() {
+  replayMode = true;
+  // 禁用推演操作
+  document.getElementById('btnStepAll').disabled = true;
+  document.getElementById('btnDecideAll').disabled = true;
+  document.getElementById('btnReset').disabled = true;
+  // 显示回放控件
+  document.getElementById('replayControls').style.display = 'flex';
+  document.getElementById('replayProgress').style.display = 'flex';
+  document.getElementById('replayStateDisplay').style.display = 'grid';
+  // 更新滑块范围
+  const total = replayData.step_snapshots.length;
+  const slider = document.getElementById('replaySlider');
+  slider.max = total - 1;
+  slider.value = 0;
+  updateReplayButtons();
+}
+
+function exitReplayMode() {
+  replayMode = false;
+  stopAutoPlay();
+  replayData = null;
+  replayCurrentStep = 0;
+  // 恢复推演操作
+  document.getElementById('btnStepAll').disabled = allFinished;
+  document.getElementById('btnDecideAll').disabled = true;
+  document.getElementById('btnReset').disabled = false;
+  // 隐藏回放控件
+  document.getElementById('replayControls').style.display = 'none';
+  document.getElementById('replayProgress').style.display = 'none';
+  document.getElementById('replayStateDisplay').style.display = 'none';
+  document.getElementById('replayStateDisplay').innerHTML = '';
+  document.getElementById('replayStepLabel').textContent = '-/-';
+}
+
+// ---- Replay Step Navigation ----
+
+function showReplayStep(stepIdx) {
+  if (!replayData || !replayData.step_snapshots.length) return;
+  const total = replayData.step_snapshots.length;
+  if (stepIdx < 0 || stepIdx >= total) return;
+  replayCurrentStep = stepIdx;
+
+  const snap = replayData.step_snapshots[stepIdx];
+  document.getElementById('replayStepLabel').textContent = `${stepIdx + 1} / ${total}`;
+  document.getElementById('replayStepIndicator').textContent = `${stepIdx + 1} / ${total}`;
+  document.getElementById('replaySlider').value = stepIdx;
+
+  // 渲染当前步状态
+  const display = document.getElementById('replayStateDisplay');
+  const crisisClass = snap.is_crisis_triggered ? ' style="color:var(--danger)"' : '';
+  const disruptedClass = snap.is_supply_disrupted ? ' style="color:var(--danger)"' : ' style="color:var(--success)"';
+
+  let html = `
+    <div class="rs-metric"><span class="rs-label">步序</span><span class="rs-value">${snap.step_id || stepIdx + 1}</span></div>
+    <div class="rs-metric"><span class="rs-label">恐慌指数</span><span class="rs-value"${crisisClass}>${(snap.online_panic ?? 0).toFixed(3)}</span></div>
+    <div class="rs-metric"><span class="rs-label">${htmlEscape(physicalMetricLabel)}</span><span class="rs-value">${(snap.store_inventory ?? 0).toFixed(3)}</span></div>
+    <div class="rs-metric"><span class="rs-label">CEO 感知</span><span class="rs-value">${(snap.ceo_perception ?? 0).toFixed(3)}</span></div>
+    <div class="rs-metric"><span class="rs-label">供应链</span><span class="rs-value"${disruptedClass}>${snap.is_supply_disrupted ? '断供' : '正常'}</span></div>
+    <div class="rs-metric"><span class="rs-label">危机触发</span><span class="rs-value"${crisisClass}>${snap.is_crisis_triggered ? '是' : '否'}</span></div>
+    <div class="rs-metric"><span class="rs-label">策略</span><span class="rs-value" style="font-size:12px">${htmlEscape(snap.current_strategy || '-')}</span></div>
+    <div class="rs-metric"><span class="rs-label">KOL冲击</span><span class="rs-value">${(snap.kol_shock ?? 0).toFixed(3)}</span></div>
+    <div class="rs-metric"><span class="rs-label">社交反噬</span><span class="rs-value">${(snap.social_backlash ?? 0).toFixed(3)}</span></div>
+  `;
+
+  // 多品牌模式
+  if (snap.brand_id) {
+    html += `<div class="rs-metric"><span class="rs-label">品牌</span><span class="rs-value" style="font-size:12px">${htmlEscape(snap.target_brand || snap.brand_id)}</span></div>`;
+  }
+
+  if (snap.defense_result) {
+    const d = snap.defense_result;
+    html += `<div class="rs-metric"><span class="rs-label">防御net</span><span class="rs-value">${d.net_impact?.toFixed(2) || '-'}</span></div>`;
+  }
+
+  display.innerHTML = html;
+  updateReplayButtons();
+}
+
+function replayStep(delta) {
+  if (!replayData) return;
+  const newIdx = replayCurrentStep + delta;
+  const total = replayData.step_snapshots.length;
+  if (newIdx < 0 || newIdx >= total) return;
+  showReplayStep(newIdx);
+}
+
+function replayGoto(target) {
+  if (!replayData) return;
+  const total = replayData.step_snapshots.length;
+  let idx;
+  if (target < 0) idx = total - 1;  // 最后一步
+  else idx = target;
+  if (idx < 0 || idx >= total) return;
+  showReplayStep(idx);
+}
+
+function replaySeek(val) {
+  if (!replayData) return;
+  showReplayStep(parseInt(val));
+}
+
+function updateReplayButtons() {
+  if (!replayData) return;
+  const total = replayData.step_snapshots.length;
+  const isFirst = replayCurrentStep === 0;
+  const isLast = replayCurrentStep === total - 1;
+
+  document.getElementById('btnReplayFirst').disabled = isFirst;
+  document.getElementById('btnReplayPrev').disabled = isFirst;
+  document.getElementById('btnReplayNext').disabled = isLast;
+  document.getElementById('btnReplayLast').disabled = isLast;
+  document.getElementById('btnReplayAuto').disabled = false;
+}
+
+// ---- Auto Play ----
+
+function toggleAutoPlay() {
+  if (replayAutoTimer) {
+    stopAutoPlay();
+    return;
+  }
+  startAutoPlay();
+}
+
+function startAutoPlay() {
+  if (!replayData) return;
+  stopAutoPlay();
+  const btn = document.getElementById('btnReplayAuto');
+  btn.textContent = '⏸ 停止';
+  btn.classList.add('active');
+
+  const baseInterval = 1500; // 1.5秒为基础间隔
+  const interval = baseInterval / replaySpeed;
+
+  replayAutoTimer = setInterval(() => {
+    const total = replayData.step_snapshots.length;
+    if (replayCurrentStep >= total - 1) {
+      stopAutoPlay();
+      return;
+    }
+    showReplayStep(replayCurrentStep + 1);
+  }, interval);
+}
+
+function stopAutoPlay() {
+  if (replayAutoTimer) {
+    clearInterval(replayAutoTimer);
+    replayAutoTimer = null;
+  }
+  const btn = document.getElementById('btnReplayAuto');
+  btn.textContent = '▶ 自动播放';
+  btn.classList.remove('active');
+}
+
+function setReplaySpeed(speed, el) {
+  replaySpeed = speed;
+  document.querySelectorAll('.btn-speed').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  // 如果正在自动播放，重启定时器以应用新速度
+  if (replayAutoTimer) {
+    startAutoPlay();
+  }
+}
+
+// ============================================================
+// Toast
+// ============================================================
+function showToast(msg, isSuccess) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.className = 'toast' + (isSuccess ? ' success' : '');
+  toast.style.display = 'block';
+
+  clearTimeout(toast._timeout);
+  toast._timeout = setTimeout(() => {
+    toast.style.display = 'none';
+  }, 3000);
+}
+
+// ============================================================
+// Init
+// ============================================================
+document.getElementById('reportModal').addEventListener('click', function(e) {
+  if (e.target === this) closeReportModal();
+});
+
+// If already initialized (e.g., page refresh), try to fetch states
+refreshAllStates();
+setInterval(refreshAllStates, 5000);
+refreshReplayList();
+
+// ============================================================
+// Tab Switching
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+  const tabMap = { results: 'tabResults', dashboard: 'tabDashboard', replay: 'tabReplay' };
+  const targetId = tabMap[tab];
+  if (targetId) {
+    document.getElementById(targetId).classList.add('active');
+    const btn = document.querySelector(`.tab-btn[data-tab="${tab}"]`);
+    if (btn) btn.classList.add('active');
+  }
+
+  if (tab === 'dashboard') {
+    renderDashboard();
+  }
+  if (tab === 'replay') {
+    refreshReplayList();
+    const body = document.getElementById('replayBody');
+    if (body && !body.classList.contains('open')) {
+      body.classList.add('open');
+    }
+  }
+}
+
+// ============================================================
+// Dashboard Rendering
+// ============================================================
+const PATH_COLORS = ['#3b82f6', '#22c55e', '#f59e0b', '#a78bfa', '#ef4444', '#ec4899', '#14b8a6', '#f97316', '#8b5cf6', '#06b6d4', '#6366f1', '#84cc16', '#d946ef', '#0ea5e9', '#f43f5e', '#10b981'];
+const PATH_NAMES = {};
+
+function renderDashboard() {
+  const pathIds = Object.keys(pathsData);
+  if (stepHistory.length === 0 && Object.keys(pathStates).every(k => !pathStates[k] || !pathStates[k].online_panic)) {
+    document.getElementById('dashboardEmpty').style.display = 'block';
+    document.getElementById('dashboardCharts').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('dashboardEmpty').style.display = 'none';
+  document.getElementById('dashboardCharts').style.display = 'block';
+
+  // Build per-path data arrays
+  const series = {};  // {path_id: {panic:[], inv:[], ceo:[], disrupted:[], steps:[]}}
+  for (const pid of pathIds) {
+    PATH_NAMES[pid] = pathsData[pid].name || pid;
+    series[pid] = { panic: [], inv: [], ceo: [], disrupted: [], steps: [], backlash: [] };
+  }
+
+  for (const row of stepHistory) {
+    for (const pid of pathIds) {
+      const d = row[pid];
+      if (d && !d.finished) {
+        series[pid].panic.push(d.online_panic ?? 0);
+        series[pid].inv.push(d.store_inventory ?? 0);
+        series[pid].ceo.push(d.ceo_perception ?? 0);
+        series[pid].disrupted.push(d.is_supply_disrupted ? 1 : 0);
+        series[pid].backlash.push(d.social_backlash ?? 0);
+        series[pid].steps.push(row.step);
+      }
+    }
+  }
+
+  // Stats cards
+  renderStatsCards(series, pathIds);
+
+  // Line charts
+  drawLineChart('chartPanic', series, pathIds, 'panic', '恐慌指数', 0, 1);
+  drawLineChart('chartInventory', series, pathIds, 'inv', '库存率', 0, 1);
+  drawLineChart('chartPerception', series, pathIds, 'ceo', 'CEO 感知', 0, 1);
+
+  // Bar chart: spillover events per step
+  drawSpilloverBarChart('chartSpillover');
+
+  // Radar chart
+  drawRadarChart('chartRadar', series, pathIds);
+
+  // Spillover network graph
+  drawSpilloverNetwork();
+
+  // Brand comparison table (multi-brand only)
+  if (multiBrandMode) renderBrandComparison();
+}
+
+function renderStatsCards(series, pathIds) {
+  let html = '';
+  for (const pid of pathIds) {
+    const s = series[pid];
+    if (s.panic.length === 0) continue;
+    const peakPanic = Math.max(...s.panic);
+    const finalPanic = s.panic[s.panic.length - 1];
+    const finalInv = s.inv[s.inv.length - 1];
+    const finalCeo = s.ceo[s.ceo.length - 1];
+    const disStep = s.disrupted.indexOf(1);
+    const totalSpillovers = eventFeed.filter(e => e.type === 'spillover').length;
+    const name = PATH_NAMES[pid] || pid;
+
+    html += `
+      <div class="stat-card">
+        <div class="stat-label">${htmlEscape(name)}</div>
+        <div class="stat-value" style="color:var(--accent)">Step ${s.steps.length}</div>
+        <div class="stat-sub">峰值恐慌 ${peakPanic.toFixed(3)} / 最终 ${finalPanic.toFixed(3)}</div>
+        <div class="stat-sub">库存 ${finalInv.toFixed(3)} / CEO感知 ${finalCeo.toFixed(3)}</div>
+        <div class="stat-sub">${disStep >= 0 ? '断供于 Step ' + s.steps[disStep] : '未断供'} / 溢出事件 ${totalSpillovers}</div>
+      </div>`;
+  }
+  document.getElementById('statsCards').innerHTML = html || '<div style="color:var(--text-muted)">暂无统计数据</div>';
+}
+
+// ============================================================
+// Canvas Chart: Line Chart
+// ============================================================
+function drawLineChart(canvasId, series, pathIds, field, title, yMin, yMax) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const w = rect.width - 32;
+  const h = 280;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const pad = { top: 20, right: 30, bottom: 40, left: 55 };
+  const pw = w - pad.left - pad.right;
+  const ph = h - pad.top - pad.bottom;
+
+  // Background
+  ctx.fillStyle = '#16213e';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid
+  const gridLines = 5;
+  ctx.strokeStyle = '#2a3a5c';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= gridLines; i++) {
+    const y = pad.top + (ph * i) / gridLines;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
+  }
+
+  // Y-axis labels
+  ctx.fillStyle = '#8892b0'; ctx.font = '10px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+  for (let i = 0; i <= gridLines; i++) {
+    const val = yMin + ((yMax - yMin) * i) / gridLines;
+    const y = pad.top + (ph * (gridLines - i)) / gridLines;
+    ctx.fillText(val.toFixed(1), pad.left - 6, y + 3);
+  }
+
+  // X-axis labels
+  let maxSteps = 0;
+  for (const pid of pathIds) { maxSteps = Math.max(maxSteps, series[pid].steps.length); }
+  ctx.textAlign = 'center';
+  const stepInterval = Math.max(1, Math.floor(maxSteps / 10));
+  for (let i = 0; i < maxSteps; i++) {
+    if (i % stepInterval !== 0 && i !== maxSteps - 1 && i !== 0) continue;
+    const x = pad.left + (pw * i) / Math.max(1, maxSteps - 1);
+    ctx.fillText(i + 1, x, h - pad.bottom + 16);
+  }
+
+  // Axes
+  ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, h - pad.bottom); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pad.left, h - pad.bottom); ctx.lineTo(w - pad.right, h - pad.bottom); ctx.stroke();
+
+  // Lines
+  for (let pi = 0; pi < pathIds.length; pi++) {
+    const pid = pathIds[pi];
+    const data = series[pid][field];
+    if (!data || data.length < 2) continue;
+    const color = PATH_COLORS[pi % PATH_COLORS.length];
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < data.length; i++) {
+      const x = pad.left + (pw * i) / Math.max(1, data.length - 1);
+      const y = pad.top + ph * (1 - (data[i] - yMin) / (yMax - yMin));
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // End dot
+    if (data.length > 0) {
+      const lastX = pad.left + (pw * (data.length - 1)) / Math.max(1, data.length - 1);
+      const lastY = pad.top + ph * (1 - (data[data.length - 1] - yMin) / (yMax - yMin));
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(lastX, lastY, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#16213e';
+      ctx.beginPath(); ctx.arc(lastX, lastY, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  // Legend
+  ctx.textAlign = 'left';
+  let lx = pad.left;
+  for (let pi = 0; pi < pathIds.length; pi++) {
+    const name = PATH_NAMES[pathIds[pi]] || pathIds[pi];
+    const color = PATH_COLORS[pi % PATH_COLORS.length];
+    ctx.fillStyle = color;
+    ctx.fillRect(lx, 6, 10, 10);
+    ctx.fillStyle = '#e0e0e0'; ctx.font = '10px "Segoe UI", sans-serif';
+    ctx.fillText(name, lx + 14, 15);
+    lx += ctx.measureText(name).width + 30;
+  }
+}
+
+// ============================================================
+// Canvas Chart: Spillover Bar Chart
+// ============================================================
+function drawSpilloverBarChart(canvasId) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const w = rect.width - 32;
+  const h = 280;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const pad = { top: 20, right: 20, bottom: 40, left: 50 };
+  const pw = w - pad.left - pad.right;
+  const ph = h - pad.top - pad.bottom;
+
+  ctx.fillStyle = '#16213e';
+  ctx.fillRect(0, 0, w, h);
+
+  // Count spillovers per step
+  const spilloverCounts = {};
+  for (const ev of eventFeed) {
+    if (ev.type === 'spillover' && ev.step) {
+      spilloverCounts[ev.step] = (spilloverCounts[ev.step] || 0) + 1;
+    }
+  }
+
+  const maxStep = globalStep || 1;
+  const maxCount = Math.max(1, ...Object.values(spilloverCounts));
+
+  // Grid
+  ctx.strokeStyle = '#2a3a5c'; ctx.lineWidth = 0.5;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (ph * i) / 4;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
+  }
+
+  // Y labels
+  ctx.fillStyle = '#8892b0'; ctx.font = '10px "Segoe UI", sans-serif'; ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const val = Math.round((maxCount * i) / 4);
+    const y = pad.top + (ph * (4 - i)) / 4;
+    ctx.fillText(val, pad.left - 6, y + 3);
+  }
+
+  // X labels
+  ctx.textAlign = 'center';
+  const stepInterval = Math.max(1, Math.floor(maxStep / 12));
+  for (let s = 1; s <= maxStep; s++) {
+    if (s % stepInterval !== 0 && s !== maxStep && s !== 1) continue;
+    const x = pad.left + (pw * (s - 1)) / Math.max(1, maxStep - 1);
+    ctx.fillText(s, x, h - pad.bottom + 16);
+  }
+
+  // Axes
+  ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.left, pad.top); ctx.lineTo(pad.left, h - pad.bottom); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pad.left, h - pad.bottom); ctx.lineTo(w - pad.right, h - pad.bottom); ctx.stroke();
+
+  // Bars
+  const barW = Math.min(20, pw / maxStep * 0.7);
+  for (let s = 1; s <= maxStep; s++) {
+    const count = spilloverCounts[s] || 0;
+    if (count === 0) continue;
+    const x = pad.left + (pw * (s - 1)) / Math.max(1, maxStep - 1) - barW / 2;
+    const barH = (count / maxCount) * ph;
+    const y = h - pad.bottom - barH;
+
+    const gradient = ctx.createLinearGradient(x, y, x, h - pad.bottom);
+    gradient.addColorStop(0, '#f59e0b');
+    gradient.addColorStop(1, '#ef4444');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x, y, barW, barH);
+
+    if (count > 0 && barW > 8) {
+      ctx.fillStyle = '#e0e0e0'; ctx.font = '9px "Segoe UI", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(count, x + barW / 2, y - 4);
+    }
+  }
+}
+
+// ============================================================
+// Canvas Chart: Radar Chart
+// ============================================================
+function drawRadarChart(canvasId, series, pathIds) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const w = rect.width - 32;
+  const h = 320;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.fillStyle = '#16213e';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h / 2 + 10;
+  const radius = Math.min(w, h) / 2 - 60;
+
+  const axes = [
+    { key: 'panic', label: '恐慌指数', invert: true },
+    { key: 'inv', label: '库存率', invert: false },
+    { key: 'ceo', label: 'CEO感知', invert: false },
+    { key: 'backlash', label: '社交反噬', invert: true },
+    { key: 'disrupted', label: '断供风险', invert: true },
+  ];
+  const n = axes.length;
+
+  // Convert disruption to continuous: fraction of disrupted steps
+  const radarData = {};
+  for (const pid of pathIds) {
+    const s = series[pid];
+    if (s.panic.length === 0) continue;
+    const panicFinal = s.panic[s.panic.length - 1];
+    const invFinal = s.inv[s.inv.length - 1];
+    const ceoFinal = s.ceo[s.ceo.length - 1];
+    const backlashFinal = s.backlash[s.backlash.length - 1] || 0;
+    const disFrac = s.disrupted.filter(v => v === 1).length / Math.max(1, s.disrupted.length);
+
+    radarData[pid] = {
+      panic: 1 - panicFinal,     // invert: lower panic = better
+      inv: invFinal,
+      ceo: ceoFinal,
+      backlash: 1 - Math.min(1, backlashFinal),
+      disrupted: 1 - disFrac,
+    };
+  }
+
+  // Grid rings
+  for (let r = 1; r <= 4; r++) {
+    const rr = (radius * r) / 4;
+    ctx.strokeStyle = r === 4 ? '#4a5568' : '#2a3a5c';
+    ctx.lineWidth = r === 4 ? 1 : 0.5;
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) {
+      const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+      const x = cx + rr * Math.cos(angle);
+      const y = cy + rr * Math.sin(angle);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+
+  // Axis lines + labels
+  ctx.fillStyle = '#8892b0'; ctx.font = '11px "Segoe UI", sans-serif';
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+    const ex = cx + (radius + 25) * Math.cos(angle);
+    const ey = cy + (radius + 25) * Math.sin(angle);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(axes[i].label, ex, ey);
+
+    // Axis line
+    ctx.strokeStyle = '#2a3a5c'; ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+    ctx.stroke();
+  }
+
+  // Polygons
+  for (let pi = 0; pi < pathIds.length; pi++) {
+    const pid = pathIds[pi];
+    const data = radarData[pid];
+    if (!data) continue;
+    const color = PATH_COLORS[pi % PATH_COLORS.length];
+
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const val = data[axes[i].key] || 0;
+      const r = Math.max(0.02, Math.min(1, val)) * radius;
+      const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+      const x = cx + r * Math.cos(angle);
+      const y = cy + r * Math.sin(angle);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color + '30';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Dots
+    for (let i = 0; i < n; i++) {
+      const val = data[axes[i].key] || 0;
+      const r = Math.max(0.02, Math.min(1, val)) * radius;
+      const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cx + r * Math.cos(angle), cy + r * Math.sin(angle), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Legend
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  let lx = 14, ly = 14;
+  for (let pi = 0; pi < pathIds.length; pi++) {
+    const name = PATH_NAMES[pathIds[pi]] || pathIds[pi];
+    const color = PATH_COLORS[pi % PATH_COLORS.length];
+    ctx.fillStyle = color;
+    ctx.fillRect(lx, ly, 12, 12);
+    ctx.fillStyle = '#e0e0e0'; ctx.font = '11px "Segoe UI", sans-serif';
+    ctx.fillText(name, lx + 17, ly + 0);
+    lx += ctx.measureText(name).width + 35;
+  }
+}
+
+// ============================================================
+// Canvas Chart: Spillover Network Graph (Brand Infection Topology)
+// ============================================================
+function drawSpilloverNetwork() {
+  const canvas = document.getElementById('chartNetwork');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const W = rect.width - 32;
+  const H = 380;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#16213e';
+  ctx.fillRect(0, 0, W, H);
+
+  // Collect brand info: {id, name, final_panic, final_inv, supply_disrupted}
+  const brands = [];
+  const allBids = new Set();
+  // From init brand
+  if (document.getElementById('initBrand')?.value) {
+    const nm = document.getElementById('initBrand').value;
+    const bs = brandStates['b0'] || {};
+    brands.push({ id: 'b0', name: nm, panic: bs.online_panic ?? 0, inv: bs.store_inventory ?? 0, disrupted: bs.is_supply_disrupted });
+    allBids.add('b0');
+  }
+  // From multi-brand configs
+  for (let i = 0; i < brandConfigs.length; i++) {
+    const bid = 'b' + (i + 1);
+    const bc = brandConfigs[i];
+    const bs = brandStates[bid] || {};
+    brands.push({ id: bid, name: bc.brand_name, panic: bs.online_panic ?? 0, inv: bs.store_inventory ?? 0, disrupted: bs.is_supply_disrupted });
+    allBids.add(bid);
+  }
+
+  if (brands.length < 2) {
+    ctx.fillStyle = '#8892b0';
+    ctx.font = '14px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('需配置 2+ 品牌才能显示交叉感染拓扑', W / 2, H / 2);
+    return;
+  }
+
+  // Aggregate spillover edges from eventFeed
+  const edgeMap = new Map();
+  for (const ev of eventFeed) {
+    if (ev.type !== 'spillover') continue;
+    const match = ev.msg.match(/交叉感染:\s*(\S+)\s*→\s*(\S+)/);
+    if (!match) continue;
+    const from = match[1], to = match[2];
+    const spillMatch = ev.meta.match(/\+(\d+\.?\d*)/);
+    const val = spillMatch ? parseFloat(spillMatch[1]) : 0.01;
+    const key = from + '→' + to;
+    const ex = edgeMap.get(key);
+    if (ex) { ex.count++; ex.total += val; }
+    else { edgeMap.set(key, { from, to, count: 1, total: val }); }
+  }
+
+  if (edgeMap.size === 0) {
+    ctx.fillStyle = '#8892b0';
+    ctx.font = '14px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('暂无交叉感染事件', W / 2, H / 2);
+    return;
+  }
+
+  // Layout: circle
+  const n = brands.length;
+  const cx = W / 2, cy = H / 2;
+  const radius = Math.min(W, H) / 2 - 50;
+
+  const positions = {};
+  brands.forEach((b, i) => {
+    const angle = (Math.PI * 2 * i) / n - Math.PI / 2;
+    positions[b.id] = {
+      x: cx + radius * Math.cos(angle),
+      y: cy + radius * Math.sin(angle),
+      name: b.name,
+      panic: b.panic,
+      inv: b.inv,
+      disrupted: b.disrupted,
+    };
+  });
+
+  // Draw edges
+  const maxFlow = Math.max(1, ...Array.from(edgeMap.values()).map(e => e.total));
+  for (const [, e] of edgeMap.entries()) {
+    let fromPos = null, toPos = null;
+    for (const [bid, pos] of Object.entries(positions)) {
+      if (pos.name === e.from) fromPos = pos;
+      if (pos.name === e.to) toPos = pos;
+    }
+    if (!fromPos || !toPos) continue;
+
+    const alpha = 0.3 + 0.7 * (e.total / maxFlow);
+    const w = 1.5 + 4 * (e.total / maxFlow);
+    ctx.strokeStyle = `rgba(245, 158, 11, ${alpha})`;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(fromPos.x, fromPos.y);
+    ctx.lineTo(toPos.x, toPos.y);
+    ctx.stroke();
+
+    // Arrowhead
+    const dx = toPos.x - fromPos.x, dy = toPos.y - fromPos.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 5) continue;
+    const ux = dx / len, uy = dy / len;
+    const mx = toPos.x - ux * 22, my = toPos.y - uy * 22;
+    ctx.fillStyle = `rgba(245, 158, 11, ${alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(mx + ux * 8, my + uy * 8);
+    ctx.lineTo(mx - ux * 6 + uy * 5, my - uy * 6 - ux * 5);
+    ctx.lineTo(mx - ux * 6 - uy * 5, my - uy * 6 + ux * 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Label
+    const lx = (fromPos.x + toPos.x) / 2, ly = (fromPos.y + toPos.y) / 2 - 6;
+    ctx.fillStyle = `rgba(245, 158, 11, 0.9)`;
+    ctx.font = '9px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`+${(e.total / e.count).toFixed(2)} ×${e.count}`, lx, ly);
+  }
+
+  // Draw nodes
+  for (const [bid, pos] of Object.entries(positions)) {
+    const r = 22;
+
+    // Glow
+    if (pos.disrupted) {
+      const glow = ctx.createRadialGradient(pos.x, pos.y, r * 0.5, pos.x, pos.y, r * 1.8);
+      glow.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
+      glow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(pos.x, pos.y, r * 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Circle
+    const grad = ctx.createRadialGradient(pos.x - 3, pos.y - 3, 2, pos.x, pos.y, r);
+    grad.addColorStop(0, '#3b82f6');
+    grad.addColorStop(1, '#1e3a5f');
+    ctx.fillStyle = pos.disrupted ? '#ef4444' : grad;
+    ctx.strokeStyle = pos.disrupted ? '#fca5a5' : '#60a5fa';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Name
+    ctx.fillStyle = '#e0e0e0';
+    ctx.font = 'bold 11px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(pos.name, pos.x, pos.y + r + 16);
+
+    // Metrics
+    ctx.font = '10px "Segoe UI", sans-serif';
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillText(`恐慌 ${pos.panic.toFixed(2)}`, pos.x, pos.y + r + 32);
+    ctx.fillStyle = pos.disrupted ? '#fca5a5' : '#f59e0b';
+    ctx.fillText(pos.disrupted ? '已断供' : `库存 ${pos.inv.toFixed(2)}`, pos.x, pos.y + r + 46);
+  }
+
+  // Legend
+  ctx.font = '10px "Segoe UI", sans-serif';
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillText('——  感染方向 / 强度', 14, H - 14);
+}
+
+// ============================================================
+// Dashboard: Brand Comparison Table
+// ============================================================
+function renderBrandComparison() {
+  const el = document.getElementById('brandCompTable');
+  const card = document.getElementById('brandCompCard');
+  if (!el || !card) return;
+
+  const brands = [];
+  const initBrandName = document.getElementById('initBrand')?.value;
+  if (initBrandName) {
+    const bs = brandStates['b0'] || {};
+    brands.push({ name: initBrandName, bid: 'b0', ...bs });
+  }
+  for (let i = 0; i < brandConfigs.length; i++) {
+    const bid = 'b' + (i + 1);
+    const bs = brandStates[bid] || {};
+    brands.push({ name: brandConfigs[i].brand_name, bid, ...bs });
+  }
+
+  if (brands.length === 0) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+
+  el.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:12px;color:var(--text)">
+      <thead>
+        <tr style="border-bottom:2px solid var(--border)">
+          <th style="padding:10px 12px;text-align:left">品牌</th>
+          <th style="padding:10px 12px;text-align:right">恐慌指数</th>
+          <th style="padding:10px 12px;text-align:right">库存率</th>
+          <th style="padding:10px 12px;text-align:right">CEO感知</th>
+          <th style="padding:10px 12px;text-align:center">供应链</th>
+          <th style="padding:10px 12px;text-align:right">社交反噬</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${brands.map(b => {
+          const panic = b.online_panic != null ? b.online_panic.toFixed(3) : '-';
+          const inv = b.store_inventory != null ? b.store_inventory.toFixed(3) : '-';
+          const ceo = b.ceo_perception != null ? b.ceo_perception.toFixed(3) : '-';
+          const social = b.social_backlash != null ? b.social_backlash.toFixed(3) : '-';
+          const dColor = b.is_supply_disrupted ? 'color:var(--danger)' : 'color:var(--success)';
+          const dText = b.is_supply_disrupted ? '断供' : '正常';
+          const pColor = parseFloat(panic) > 0.7 ? 'color:var(--danger);font-weight:700' : '';
+          return `<tr style="border-bottom:1px solid var(--border)">
+            <td style="padding:10px 12px;font-weight:700">${htmlEscape(b.name)}</td>
+            <td style="padding:10px 12px;text-align:right;${pColor}">${panic}</td>
+            <td style="padding:10px 12px;text-align:right">${inv}</td>
+            <td style="padding:10px 12px;text-align:right">${ceo}</td>
+            <td style="padding:10px 12px;text-align:center;${dColor}">${dText}</td>
+            <td style="padding:10px 12px;text-align:right">${social}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ============================================================
+// Export Functions
+// ============================================================
+function updateSanitizeLabel() {
+  const checked = document.getElementById('chkSanitize').checked;
+  document.getElementById('sanitizeLabel').textContent = checked ? '脱敏导出（品牌名哈希处理）' : '原文导出（品牌名可见）';
+}
+
+function collectExportData() {
+  return {
+    paths: pathsData,
+    brands: multiBrandMode ? [{ id: 'b0', brand_name: document.getElementById('initBrand')?.value || '品牌1' }, ...brandConfigs] : [],
+    step_history: stepHistory,
+    spillover_events: eventFeed.filter(e => e.type === 'spillover'),
+    global_step: globalStep,
+    multi_brand: multiBrandMode,
+    path_states: pathStates,
+    brand_states: brandStates,
+    sanitize: document.getElementById('chkSanitize').checked,
+  };
+}
+
+let _exporting = false;
+
+function _setExportLoading(loading) {
+  _exporting = loading;
+  document.querySelectorAll('.btn-export-excel, .btn-export-pdf').forEach(b => {
+    b.disabled = loading;
+    b.style.opacity = loading ? '0.6' : '1';
+  });
+}
+
+async function _doExport(fmt, label) {
+  if (_exporting) return;
+  if (stepHistory.length === 0) { showToast('无推演数据可导出', false); return; }
+  _setExportLoading(true);
+  showToast(`正在生成 ${label}...`, true);
+  try {
+    const apiKey = getApiKey();
+    const resp = await fetch(`${API_BASE}/api/export/${fmt}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify(collectExportData()),
+    });
+    const data = await resp.json();
+    if (data.status === 'ok') {
+      showToast(`${label} 已导出`, true);
+      document.getElementById('reportMsg').textContent = `${label} 已保存至: ${data.filepath}`;
+      document.getElementById('reportModal').style.display = 'flex';
+    } else {
+      showToast(`导出失败: ${data.message || '未知错误'}`, false);
+    }
+  } catch (err) {
+    showToast(`导出失败: ${err.message}`, false);
+  } finally {
+    _setExportLoading(false);
+  }
+}
+
+async function exportExcel() { await _doExport('excel', 'Excel'); }
+async function exportPDF() { await _doExport('pdf', 'PDF 报告'); }
+</script>
+</body>
+</html>

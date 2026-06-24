@@ -1,0 +1,17 @@
+# 明镜 | Argus 核心依赖
+# 安装: pip install -r requirements.txt
+
+# 数值计算
+numpy>=1.24.0
+
+# Web 服务
+flask>=2.3.0
+flask-cors>=4.0.0
+flask-limiter>=3.0
+
+# 数据导出
+openpyxl>=3.1.0
+reportlab>=4.0.0
+
+# LLM API 调用 (可选，无 API Key 时自动降级为模拟模式)
+openai>=1.0.0

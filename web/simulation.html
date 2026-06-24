@@ -1,0 +1,2888 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明镜 | Argus — 多层耦合危机推演系统</title>
+<style>
+/* ===== CSS Reset & Variables ===== */
+:root {
+  --l1-blue: #3b82f6;
+  --l1-blue-light: #93c5fd;
+  --l1-blue-bg: #eff6ff;
+  --l2-orange: #f59e0b;
+  --l2-orange-light: #fcd34d;
+  --l2-orange-bg: #fffbeb;
+  --l3-red: #ef4444;
+  --l3-red-light: #fca5a5;
+  --l3-red-bg: #fef2f2;
+  --bg: #0f172a;
+  --panel-bg: #1e293b;
+  --card-bg: #334155;
+  --text: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border: #475569;
+  --success: #22c55e;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== Layout ===== */
+.app {
+  display: flex;
+  height: 100vh;
+}
+.sidebar {
+  width: 340px;
+  min-width: 340px;
+  background: var(--panel-bg);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 16px;
+  gap: 14px;
+}
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ===== Header ===== */
+.header {
+  background: var(--panel-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.header h1 {
+  font-size: 18px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--l1-blue), var(--l2-orange), var(--l3-red));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.header .api-badge {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.api-badge.real { background: #065f46; color: #6ee7b7; }
+.api-badge.mock { background: #78350f; color: #fcd34d; }
+
+/* ===== Sidebar Sections ===== */
+.side-section {
+  background: var(--card-bg);
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+}
+.side-section h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.btn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-primary { background: var(--l1-blue); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #2563eb; }
+.btn-warning { background: var(--l2-orange); color: #000; }
+.btn-warning:hover:not(:disabled) { background: #d97706; }
+.btn-danger { background: var(--l3-red); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #dc2626; }
+.btn-success { background: var(--success); color: #000; }
+.btn-success:hover:not(:disabled) { background: #16a34a; }
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.btn-outline:hover:not(:disabled) { background: var(--card-bg); }
+
+.btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* Toggle switch */
+.toggle-group { display: flex; gap: 12px; align-items: center; }
+.toggle {
+  position: relative; display: inline-block; width: 44px; height: 24px;
+}
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle .slider {
+  position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+  background: var(--border); border-radius: 24px; transition: 0.2s;
+}
+.toggle .slider:before {
+  position: absolute; content: ""; height: 18px; width: 18px;
+  left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: 0.2s;
+}
+.toggle input:checked + .slider { background: var(--l3-red); }
+.toggle input:checked + .slider:before { transform: translateX(20px); }
+
+/* Select */
+select {
+  width: 100%; padding: 7px 10px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* ===== Main visualization ===== */
+.viz-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+/* Metrics bar */
+.metrics-bar {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.metric-card {
+  flex: 1; min-width: 130px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: center;
+}
+.metric-card .label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.metric-card .value {
+  font-size: 24px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.metric-card .sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.metric-card.panic .value { color: var(--l3-red); }
+.metric-card.inventory .value { color: var(--l2-orange); }
+.metric-card.supply .value { color: var(--l1-blue); }
+.metric-card.ceo .value { color: #a78bfa; }
+
+/* Step cards */
+.step-list { display: flex; flex-direction: column; gap: 12px; }
+
+/* ===== Event Feed (Fatigue & Breakthrough) ===== */
+.event-feed {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 14px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.event-feed-header {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--panel-bg);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 6px;
+}
+.event-feed-header .dot { width: 6px; height: 6px; border-radius: 50%; }
+.event-feed-header .dot.active { background: #ff6b6b; animation: pulse-dot 1.2s infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+.event-feed-body { padding: 4px 0; }
+.event-item {
+  padding: 6px 12px;
+  font-size: 12px;
+  border-left: 3px solid transparent;
+  display: flex; align-items: flex-start; gap: 8px;
+  animation: eventSlideIn 0.35s ease;
+}
+@keyframes eventSlideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+.event-item .e-icon { font-size: 13px; flex-shrink: 0; margin-top: 1px; }
+.event-item .e-body { flex: 1; }
+.event-item .e-msg { color: var(--text); }
+.event-item .e-meta { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+.event-item.fatigue { border-left-color: #eab308; background: rgba(234,179,8,0.06); }
+.event-item.breakthrough { border-left-color: #ef4444; background: rgba(239,68,68,0.08); }
+.event-feed:empty + .event-feed-placeholder { display: none; }
+
+.step-card {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  animation: fadeSlideIn 0.4s ease;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.step-card.crisis {
+  border-color: var(--l3-red);
+  box-shadow: 0 0 20px rgba(239,68,68,0.25);
+}
+.step-header {
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+}
+.step-header .step-num {
+  width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800;
+}
+.step-card:not(.crisis) .step-header { background: rgba(59,130,246,0.1); }
+.step-card:not(.crisis) .step-num { background: var(--l1-blue); }
+.step-card.crisis .step-header { background: rgba(239,68,68,0.15); }
+.step-card.crisis .step-num { background: var(--l3-red); }
+
+.phase-list { padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+
+.phase-item {
+  display: grid;
+  grid-template-columns: 28px 1fr 120px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  transition: background 0.2s;
+}
+.phase-item:hover { background: rgba(255,255,255,0.04); }
+.phase-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  justify-self: center;
+}
+.phase-dot.l1 { background: var(--l1-blue); box-shadow: 0 0 8px var(--l1-blue); }
+.phase-dot.l2 { background: var(--l2-orange); box-shadow: 0 0 8px var(--l2-orange); }
+.phase-dot.l3 { background: var(--l3-red); box-shadow: 0 0 8px var(--l3-red); }
+.phase-dot.cross { background: linear-gradient(135deg, var(--l1-blue), var(--l2-orange)); }
+.phase-dot.backlash { background: linear-gradient(135deg, var(--l2-orange), var(--l3-red)); }
+
+.phase-name { font-weight: 600; }
+.phase-value { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.phase-value.highlight { color: var(--l3-red); font-weight: 700; }
+
+/* Critical alert */
+.critical-alert {
+  background: linear-gradient(135deg, #7f1d1d, #450a0a);
+  border: 2px solid var(--l3-red);
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 14px;
+  text-align: center;
+}
+.critical-alert h3 { color: var(--l3-red); margin-bottom: 8px; }
+.critical-alert p { font-size: 13px; color: #fca5a5; }
+
+/* Guardrail warning */
+.guardrail-warn {
+  background: #450a0a;
+  border: 2px solid var(--l3-red);
+  border-radius: 10px;
+  padding: 16px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+.guardrail-warn .icon { font-size: 32px; }
+.guardrail-warn h3 { color: var(--l3-red); }
+.guardrail-warn p { color: #fca5a5; font-size: 13px; }
+
+/* Empty state */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; color: var(--text-muted);
+}
+.empty-state .icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+
+/* MD Preview Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+.modal {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  width: 700px; max-height: 80vh;
+  display: flex; flex-direction: column;
+}
+.modal-header {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.modal-body {
+  flex: 1; overflow-y: auto; padding: 18px;
+  font-size: 13px; white-space: pre-wrap; font-family: 'Cascadia Code', 'Consolas', monospace;
+  line-height: 1.6;
+}
+.modal-body h1, .modal-body h2, .modal-body h3 { color: var(--text); margin: 10px 0 6px; }
+.modal-body table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; }
+.modal-body th, .modal-body td { border: 1px solid var(--border); padding: 5px 8px; text-align: left; }
+.modal-body th { background: var(--card-bg); }
+.modal-body code { background: var(--card-bg); padding: 2px 6px; border-radius: 4px; }
+
+/* Layer flow indicator */
+.layer-flow {
+  display: flex; align-items: center; gap: 0; margin: 8px 0;
+  font-size: 11px; font-weight: 600;
+}
+.layer-flow .flow-seg {
+  padding: 4px 10px;
+}
+.layer-flow .flow-seg.l1 { background: rgba(59,130,246,0.2); color: var(--l1-blue-light); border-radius: 4px 0 0 4px; }
+.layer-flow .flow-seg.l2 { background: rgba(245,158,11,0.2); color: var(--l2-orange-light); }
+.layer-flow .flow-seg.l3 { background: rgba(239,68,68,0.2); color: var(--l3-red-light); border-radius: 0 4px 4px 0; }
+.layer-flow .flow-arrow { padding: 4px 6px; color: var(--text-muted); }
+
+/* Progress bar inside metric */
+.progress-bar {
+  height: 4px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; border-radius: 2px; transition: width 0.5s ease;
+}
+.progress-fill.panic { background: linear-gradient(90deg, var(--l1-blue), var(--l3-red)); }
+.progress-fill.inventory { background: var(--l2-orange); }
+.progress-fill.ceo { background: #a78bfa; }
+
+/* ===== Relationship Diagram (bottom-right overlay) ===== */
+.rel-panel {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  width: 360px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  z-index: 50;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  overflow: hidden;
+  transition: all 0.3s;
+}
+.rel-panel.minimized { height: 42px; }
+.rel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  user-select: none;
+}
+.rel-header .toggle-icon { font-size: 14px; transition: transform 0.3s; }
+.rel-panel.minimized .toggle-icon { transform: rotate(-90deg); }
+.rel-body { padding: 10px; }
+.rel-panel.minimized .rel-body { display: none; }
+
+#relSVG { width: 100%; height: 260px; display: block; }
+
+.rel-node { cursor: pointer; transition: filter 0.2s; }
+.rel-node:hover { filter: brightness(1.3); }
+.rel-edge { cursor: pointer; transition: all 0.2s; }
+.rel-edge:hover { stroke-width: 3.5; filter: drop-shadow(0 0 4px currentColor); }
+.rel-edge.active { stroke-width: 4; stroke-dasharray: none; }
+
+/* Tooltip popup */
+.rel-tooltip {
+  position: fixed;
+  max-width: 320px;
+  background: #0f172a;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  z-index: 200;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  pointer-events: auto;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.rel-tooltip .tt-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rel-tooltip .tt-title .dot {
+  width: 10px; height: 10px; border-radius: 50%; display: inline-block;
+}
+.rel-tooltip .tt-body { color: var(--text-muted); margin-bottom: 8px; }
+.rel-tooltip .tt-cite {
+  font-size: 10px;
+  color: #64748b;
+  font-style: italic;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  margin-top: 4px;
+}
+.rel-tooltip .tt-close {
+  position: absolute; top: 6px; right: 10px;
+  cursor: pointer; color: var(--text-muted); font-size: 16px;
+  background: none; border: none;
+}
+.rel-tooltip .tt-close:hover { color: var(--text); }
+
+/* Pulse animation for active flow during simulation */
+@keyframes flowPulse {
+  0%,100% { stroke-opacity: 0.3; }
+  50% { stroke-opacity: 1; }
+}
+.rel-edge.flowing {
+  animation: flowPulse 0.8s ease-in-out;
+  stroke-opacity: 1;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; min-width: 100%; max-height: 40vh; }
+  .rel-panel { width: 280px; bottom: 8px; right: 8px; }
+  #relSVG { height: 200px; }
+}
+
+/* Dialogue Preview */
+.dialogue-preview { margin-top: 10px; border: 1px solid #2a2a4a; border-radius: 6px; overflow: hidden; }
+.dialogue-header { padding: 8px 12px; background: #16213e; cursor: pointer; font-size: 13px; }
+.dialogue-steps { padding: 8px; }
+.dialogue-step { background: #1a1a2e; border-left: 3px solid #e94560; padding: 8px 12px; margin-bottom: 6px; border-radius: 0 4px 4px 0; }
+.dialogue-step-header { display: flex; gap: 8px; margin-bottom: 4px; font-size: 11px; flex-wrap: wrap; }
+.step-num { color: #e94560; font-weight: bold; }
+.step-stage { color: #ff8c42; }
+.step-role { color: #8892b0; }
+.dialogue-content { font-size: 12px; color: #c0c0c0; line-height: 1.6; }
+.dialogue-tabs { display: flex; border-bottom: 1px solid #2a2a4a; }
+.dialogue-tab { padding: 6px 12px; font-size: 11px; cursor: pointer; color: #8892b0; background: #0f172a; border: none; border-bottom: 2px solid transparent; }
+.dialogue-tab.active { color: #e94560; border-bottom: 2px solid #e94560; }
+
+/* ── Industry Combobox (GB/T 4754-2017) ── */
+.industry-combobox { position: relative; }
+.ic-input-wrap { position: relative; }
+.ic-input-wrap input {
+  width: 100%; padding: 6px 28px 6px 10px; border-radius: 6px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  font-size: 12px; outline: none;
+}
+.ic-input-wrap input:focus { border-color: #e94560; }
+.ic-arrow {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-size: 10px; color: var(--text-muted); pointer-events: none;
+}
+.ic-dropdown {
+  position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 100;
+  max-height: 320px; overflow-y: auto; background: #1a1a2e; border: 1px solid var(--border);
+  border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.ic-gate {
+  padding: 5px 10px; font-size: 11px; font-weight: 700; color: #e94560;
+  cursor: pointer; display: flex; align-items: center;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.ic-gate:hover { background: rgba(233,69,96,0.1); }
+.ic-gate .ic-code { display: inline-block; width: 36px; flex-shrink: 0; }
+.ic-class {
+  padding: 4px 10px 4px 52px; font-size: 11px; color: var(--text);
+  cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.02);
+}
+.ic-class:hover { background: rgba(255,255,255,0.05); }
+.ic-class .ic-code { color: #ffd700; display: inline-block; width: 36px; flex-shrink: 0; }
+.ic-no-result { padding: 10px; font-size: 11px; color: var(--text-muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ===== SIDEBAR ===== -->
+  <aside class="sidebar" id="classic-panel">
+    <div class="side-section">
+      <h3>推演控制</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnStart" onclick="startSimulation()">&#9654; 开始推演</button>
+        <button class="btn btn-outline" id="btnStep" onclick="runSingleStep()" disabled>单步执行</button>
+        <button class="btn btn-warning" id="btnAuto" onclick="toggleAuto()" disabled>&#9193; 自动推演</button>
+      </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn btn-success" id="btnExport" onclick="exportMD()" disabled>&#128196; 导出 MD</button>
+        <button class="btn btn-outline" id="btnReset" onclick="resetSimulation()">&#8635; 重置</button>
+      </div>
+      <div style="margin-top:8px; color:var(--text-muted); font-size:11px; line-height:1.5">
+        数据仅存储于本地，回放文件超过 30 天自动清理。
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h3>攻击模态</h3>
+      <select id="selectAttackModality" onchange="updateConfig()" style="width:100%;padding:6px 10px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:13px">
+        <option value="TEXT" selected>TEXT — 纯文字攻击 1.00x</option>
+        <option value="IMAGE_PROOF">IMAGE_PROOF — 图片实锤 1.30x</option>
+        <option value="MEME">MEME — 迷因攻击 1.05x</option>
+        <option value="VIDEO">VIDEO — 视频实锤 1.50x</option>
+      </select>
+      <div style="margin-top:6px;font-size:11px;color:var(--text-muted)">
+        TEXT=纯文字1.00x | IMAGE_PROOF=图片实锤1.30x | MEME=迷因攻击1.05x | VIDEO=视频实锤1.50x
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h3>CEO 应对策略</h3>
+      <select id="selectCEO" onchange="updateConfig()">
+        <option value="TEXT_STATEMENT">文本声明</option>
+        <option value="IMAGE_PROOF">图片实锤</option>
+        <option value="MEME_SELF_DEPRECATING">Meme自黑</option>
+        <option value="SHORT_VIDEO">短视频</option>
+      </select>
+    </div>
+
+    <div class="side-section scenario-loader">
+      <label style="font-size:12px;color:var(--text-muted);display:block;margin-bottom:6px">快速加载预设场景</label>
+      <select id="scenarioSelect" style="margin-bottom:6px">
+        <option value="">-- 选择预设场景（共35个） --</option>
+        <optgroup label="食品安全">
+          <option value="scenario_01">01 绿源生鲜 — 冷链断裂隐瞒售卖</option>
+          <option value="scenario_06">06 恒信商超 — 涂改生产日期</option>
+          <option value="scenario_11">11 新潮茶饮 — 过期奶精腐烂水果</option>
+          <option value="scenario_26">26 爱婴宝 — 纸尿裤菌落超标</option>
+          <option value="scenario_27">27 香满楼餐饮 — 后厨老鼠地沟油</option>
+          <option value="scenario_31">31 某老牌乳企 — 抽检不合格汇总</option>
+          <option value="scenario_32">32 某网红雪糕 — 高价低质表情包</option>
+        </optgroup>
+        <optgroup label="产品质量">
+          <option value="scenario_16">16 北方钢铁 — 低品级冒充高品级</option>
+          <option value="scenario_18">18 建业水泥 — 标号造假墙体开裂</option>
+          <option value="scenario_20">20 锦绣纺织 — 化纤冒充纯棉</option>
+          <option value="scenario_21">21 美佳电器 — 空调能效虚标</option>
+          <option value="scenario_25">25 雅诗美妆 — 口红铅汞超标</option>
+          <option value="scenario_29">29 飞驰新能源 — 电池自燃篡改数据</option>
+          <option value="scenario_33">33 晨光文具 — 油墨苯超标</option>
+        </optgroup>
+        <optgroup label="违规经营">
+          <option value="scenario_03">03 云帆教育 — 虚假宣传保过班</option>
+          <option value="scenario_10">10 康泰医疗 — 输液器无菌不达标</option>
+          <option value="scenario_13">13 仁心堂大药房 — 无处方售药</option>
+          <option value="scenario_15">15 启航留学 — 伪造海外Offer</option>
+          <option value="scenario_22">22 惠民燃气 — 燃气费暴涨拒核查</option>
+          <option value="scenario_24">24 绿农农资 — 假化肥玉米绝收</option>
+          <option value="scenario_28">28 清源环保 — 违规填埋危废</option>
+        </optgroup>
+        <optgroup label="服务事故">
+          <option value="scenario_02">02 星辰科技 — 隐私数据泄露</option>
+          <option value="scenario_05">05 极光物流 — 全国网点罢工</option>
+          <option value="scenario_07">07 跃动健身 — 闭店卷款跑路</option>
+          <option value="scenario_08">08 智联汽车 — 刹车失灵隐瞒缺陷</option>
+          <option value="scenario_09">09 华讯通讯 — 996加班猝死</option>
+          <option value="scenario_12">12 安信保险 — 理赔文字游戏</option>
+          <option value="scenario_14">14 速达快递 — 暴力分拣推诿理赔</option>
+        </optgroup>
+        <optgroup label="劳动/腐败">
+          <option value="scenario_19">19 盛达地产 — 精装房减配</option>
+          <option value="scenario_23">23 乐途旅游 — 强制购物</option>
+          <option value="scenario_30">30 通达物流 — 仓储混放危险品</option>
+          <option value="scenario_34">34 便民超市 — 价格虚高实测</option>
+          <option value="scenario_35">35 鑫源建材 — 围标串标</option>
+        </optgroup>
+        <optgroup label="环保污染">
+          <option value="scenario_04">04 瑞达制药 — 注射剂可见异物</option>
+          <option value="scenario_17">17 盛华化工 — 偷排工业废水</option>
+        </optgroup>
+      </select>
+      <button id="btnLoadScenario" class="btn btn-sm btn-outline" onclick="loadScenario()">加载</button>
+      <button id="btnPreview" class="btn btn-sm btn-primary" onclick="triggerPreview()" style="display:none;">预览确认</button>
+      <div id="scenarioLoadStatus" style="font-size:11px;color:#22c55e;margin-top:4px;display:none"></div>
+    </div>
+
+    <!-- 确认预览面板 -->
+    <div class="side-section" id="previewPanel" style="display:none;">
+      <h3 style="color:#f59e0b;">确认推演配置</h3>
+      <div id="previewSummary" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;padding:8px;background:#1a1a10;border-radius:6px;border:1px solid #3d3520;">
+      </div>
+      <div id="previewPersonas" style="max-height:340px;overflow-y:auto;margin-bottom:8px;">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnConfirmStart" onclick="confirmStart()">确认并启动推演</button>
+        <button class="btn btn-outline" onclick="cancelPreview()">取消</button>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h3>行业 <span style="font-size:10px;color:var(--text-muted)">GB/T 4754-2017</span></h3>
+      <div class="industry-combobox" id="industryCombobox">
+        <div class="ic-input-wrap">
+          <input type="text" id="industrySearch" placeholder="搜索或选择行业..." 
+            oninput="filterIndustryOptions()" onfocus="showIndustryDropdown()"
+            autocomplete="off">
+          <span class="ic-arrow">&#9660;</span>
+        </div>
+        <div class="ic-dropdown" id="industryDropdown" style="display:none"></div>
+      </div>
+      <input type="hidden" id="selectIndustry" value="">
+      <div id="industryMetricHint" style="font-size:10px;color:var(--text-muted);margin-top:4px;display:none"></div>
+    </div>
+
+    <div class="side-section">
+      <h3>目标与场景</h3>
+      <label style="font-size:12px;color:var(--text-muted)">目标品牌</label>
+      <input type="text" id="inputBrand" value="绿源生鲜" style="width:100%;padding:6px 10px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:13px;margin-bottom:8px" onchange="updateConfig()">
+      <label style="font-size:12px;color:var(--text-muted)">触发事件</label>
+      <input type="text" id="inputEvent" value="冷链供应链断裂导致门店缺货" style="width:100%;padding:6px 10px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:13px" onchange="updateConfig()">
+    </div>
+
+    <div class="side-section">
+      <h3>KOL 人设 <span style="font-size:10px;color:var(--text-muted)" id="personaFilterHint"></span></h3>
+      <select id="selectPersona" onchange="updateConfig()" style="width:100%;padding:6px 10px;border-radius:6px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:12px">
+        <option value="futures_report">期货产业研报君 — 冲击系数 0.165 | B/C25/C26/C28/C30/C31/C32/F</option>
+        <option value="mommy_reviewer">母婴测评师 — 冲击系数 0.140 | C14/C15/C16/C19/F</option>
+        <option value="env_inspector">环评巡查君 — 冲击系数 0.155 | B/C25/C26/C28/C30/C31/C32</option>
+        <option value="medic_whistleblower">医护吐槽社 — 冲击系数 0.120 | C27/Q</option>
+        <option value="capital_watcher">资本观察员 — 冲击系数 0.175 | J/K/C34/C38/C39</option>
+        <option value="warehouse_trader">仓储现货商 — 冲击系数 0.145 | F/G/C20/C21</option>
+        <option value="site_foreman">工地包工头 — 冲击系数 0.130 | E/C30/C31/C32</option>
+        <option value="material_inspector">原料验货老炮 — 冲击系数 0.135 | C14/C15/C16/C17/C18/C19/C25/C26</option>
+        <option value="warehouse_undercover">仓储暗访人 — 冲击系数 0.150 | G/F/C14/C15/C20</option>
+        <option value="finance_digger">财经深扒局 — 冲击系数 0.160 | J/K/L</option>
+        <option value="third_party_tester">第三方测评官 — 冲击系数 0.128 | C14/C15/C17/C18/C19/C21/C38/C39</option>
+        <option value="ingredient_analyst">成分拆解师 — 冲击系数 0.118 | C14/C15/C16/C27</option>
+        <option value="teardown_guru">拆机测评大神 — 冲击系数 0.125 | C38/C39/C40</option>
+        <option value="renovation_supervisor">装修监理师 — 冲击系数 0.110 | E/C21/C30/C34</option>
+        <option value="bidding_insider">招投标内鬼 — 冲击系数 0.170 | E/C34/C38/C39/D</option>
+        <option value="store_avoidance">探店避雷官 — 冲击系数 0.132 | H/F/C14/C15</option>
+        <option value="odm_exposer">代工厂揭秘人 — 冲击系数 0.148 | C17/C18/C19/C21/C38/C39</option>
+        <option value="maintenance_exposer">设备维保爆料师 — 冲击系数 0.115 | C25/C26/C30/C31/C34/C38</option>
+        <option value="workplace_insider">职场内幕社 — 冲击系数 0.105 | I/J/K/L</option>
+        <option value="fabric_inspector">面料质检官 — 冲击系数 0.122 | C17/C18/C19</option>
+        <option value="old_pharmacist">老药师鉴药 — 冲击系数 0.138 | C27</option>
+        <option value="building_material_insider">建材批发内幕 — 冲击系数 0.142 | E/C30/C31/C32/C34</option>
+        <option value="industry_leaker">行业爆料姐 — 冲击系数 0.135 | C17/C18/C19/C25/C26/C27</option>
+        <option value="assembly_line_girl">流水线女工爆料 — 冲击系数 0.125 | C38/C39/C40/C17/C18</option>
+        <option value="drug_watchdog">药监预警君 — 冲击系数 0.155 | C27/Q</option>
+        <option value="street_gossiper">市井大喇叭 — 冲击系数 0.108 | F/H/O</option>
+        <option value="tech_debunker" selected>科技扒皮王 — 冲击系数 0.120 | C26/C28/C34/C38/C39/I</option>
+        <option value="supply_chain_leaker">供应链爆料哥 — 冲击系数 0.148 | G/C20/C21/C25/C26</option>
+        <option value="wild_finance">野路子财经 — 冲击系数 0.168 | J/K/L/O</option>
+        <option value="nutrition_avoider">营养师避雷团 — 冲击系数 0.115 | C14/C15/C27</option>
+        <option value="supermarket_leaker">商超爆料员 — 冲击系数 0.129 | F/C14/C15/C16</option>
+        <option value="livelihood_complainer">民生吐槽君 — 冲击系数 0.130 | O/C14/C15/D/H</option>
+        <option value="history_archive">历史打假档案 — 冲击系数 0.140 | C14/C15/C16/C17/C18/C19/C21</option>
+        <option value="digital_old_master">数码老法师 — 冲击系数 0.110 | C38/C39/C40/I</option>
+        <option value="legal_stickler">法律较真哥 — 冲击系数 0.160 | L/J/Q/O</option>
+        <option value="street_test_squad">街坊实测小分队 — 冲击系数 0.102 | C14/C15/C21/C38/C39</option>
+        <option value="science_institute">科普研究院 — 冲击系数 0.175 | C26/C27/C28/C40/Q</option>
+      </select>
+      <div id="personaRecommend" style="font-size:11px;color:#f59e0b;margin-top:4px;display:none"></div>
+
+      <!-- 对话预览 -->
+      <div class="dialogue-preview" id="classicDialoguePreview" style="display:none;">
+        <div class="dialogue-header" onclick="toggleDialoguePreview()">
+          <span id="dialogueHeaderLabel">▶ 完整对话预览</span>
+        </div>
+        <div class="dialogue-steps" id="classicDialogueSteps" style="display:none;">
+          <!-- 5步对话动态填充 -->
+        </div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h3>API 状态</h3>
+      <div id="apiStatus" style="font-size:13px;color:var(--text-muted)">
+        检测中...
+      </div>
+      <div style="margin-top:8px;padding:8px 10px;background:#1a1a10;border:1px solid #3d3520;border-radius:6px;font-size:11px;color:#c9a84c;line-height:1.5">
+        温馨提示：当前AI功能需您自行配置大模型API信息，请前往对应大模型官网申请API Key，在下方填入接口地址、密钥、模型参数保存即可使用；调用产生的费用由您的大模型账号承担。
+      </div>
+
+      <!-- API 配置表单 -->
+      <div id="apiConfigForm" style="margin-top:10px">
+        <div style="margin-bottom:6px">
+          <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">接口地址 (Base URL)</label>
+          <input type="text" id="apiBaseUrl" placeholder="https://api.openai.com/v1" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:5px 8px;border-radius:4px;font-size:11px">
+        </div>
+        <div style="margin-bottom:6px">
+          <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">API 密钥 (Key)</label>
+          <input type="password" id="apiKey" placeholder="sk-xxxxxxxxxxxxxxxx" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:5px 8px;border-radius:4px;font-size:11px">
+        </div>
+        <div style="margin-bottom:8px">
+          <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:3px">模型名称</label>
+          <input type="text" id="apiModel" placeholder="gpt-4o-mini" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:5px 8px;border-radius:4px;font-size:11px">
+        </div>
+        <div style="display:flex;gap:6px">
+          <button onclick="saveApiConfig()" style="flex:1;background:#065f46;color:#6ee7b7;border:none;padding:6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:600">保存配置</button>
+          <button onclick="clearApiConfig()" style="background:#7f1d1d;color:#fca5a5;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;font-size:11px">清除</button>
+        </div>
+        <div id="apiConfigMsg" style="font-size:10px;margin-top:4px;display:none"></div>
+      </div>
+    </div>
+
+    <!-- CEO 交互模式面板 -->
+    <div id="ceo-panel" style="display:none">
+      <!-- 事件配置区 -->
+      <div class="ceo-config" id="ceoConfigArea">
+        <h3 style="font-size:13px;color:var(--text-muted);margin-bottom:8px">事件配置</h3>
+
+        <!-- CEO场景快速加载 -->
+        <div class="scenario-loader" style="margin-bottom:12px">
+          <label style="font-size:11px;color:#8892b0;display:block;margin-bottom:4px">快速加载预设场景</label>
+          <select id="ceoScenarioSelect" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;margin-bottom:6px;font-size:12px">
+            <option value="">-- 选择预设场景（共35个） --</option>
+            <optgroup label="食品安全">
+              <option value="scenario_01">01 绿源生鲜 — 冷链断裂隐瞒售卖</option>
+              <option value="scenario_06">06 恒信商超 — 涂改生产日期</option>
+              <option value="scenario_11">11 新潮茶饮 — 过期奶精腐烂水果</option>
+              <option value="scenario_26">26 爱婴宝 — 纸尿裤菌落超标</option>
+              <option value="scenario_27">27 香满楼餐饮 — 后厨老鼠地沟油</option>
+              <option value="scenario_31">31 某老牌乳企 — 抽检不合格汇总</option>
+              <option value="scenario_32">32 某网红雪糕 — 高价低质表情包</option>
+            </optgroup>
+            <optgroup label="产品质量">
+              <option value="scenario_16">16 北方钢铁 — 低品级冒充高品级</option>
+              <option value="scenario_18">18 建业水泥 — 标号造假墙体开裂</option>
+              <option value="scenario_20">20 锦绣纺织 — 化纤冒充纯棉</option>
+              <option value="scenario_21">21 美佳电器 — 空调能效虚标</option>
+              <option value="scenario_25">25 雅诗美妆 — 口红铅汞超标</option>
+              <option value="scenario_29">29 飞驰新能源 — 电池自燃篡改数据</option>
+              <option value="scenario_33">33 晨光文具 — 油墨苯超标</option>
+            </optgroup>
+            <optgroup label="违规经营">
+              <option value="scenario_03">03 云帆教育 — 虚假宣传保过班</option>
+              <option value="scenario_10">10 康泰医疗 — 输液器无菌不达标</option>
+              <option value="scenario_13">13 仁心堂大药房 — 无处方售药</option>
+              <option value="scenario_15">15 启航留学 — 伪造海外Offer</option>
+              <option value="scenario_22">22 惠民燃气 — 燃气费暴涨拒核查</option>
+              <option value="scenario_24">24 绿农农资 — 假化肥玉米绝收</option>
+              <option value="scenario_28">28 清源环保 — 违规填埋危废</option>
+            </optgroup>
+            <optgroup label="服务事故">
+              <option value="scenario_02">02 星辰科技 — 隐私数据泄露</option>
+              <option value="scenario_05">05 极光物流 — 全国网点罢工</option>
+              <option value="scenario_07">07 跃动健身 — 闭店卷款跑路</option>
+              <option value="scenario_08">08 智联汽车 — 刹车失灵隐瞒缺陷</option>
+              <option value="scenario_09">09 华讯通讯 — 996加班猝死</option>
+              <option value="scenario_12">12 安信保险 — 理赔文字游戏</option>
+              <option value="scenario_14">14 速达快递 — 暴力分拣推诿理赔</option>
+            </optgroup>
+            <optgroup label="劳动/腐败">
+              <option value="scenario_19">19 盛达地产 — 精装房减配</option>
+              <option value="scenario_23">23 乐途旅游 — 强制购物</option>
+              <option value="scenario_30">30 通达物流 — 仓储混放危险品</option>
+              <option value="scenario_34">34 便民超市 — 价格虚高实测</option>
+              <option value="scenario_35">35 鑫源建材 — 围标串标</option>
+            </optgroup>
+            <optgroup label="环保污染">
+              <option value="scenario_04">04 瑞达制药 — 注射剂可见异物</option>
+              <option value="scenario_17">17 盛华化工 — 偷排工业废水</option>
+            </optgroup>
+          </select>
+          <button class="btn btn-sm btn-outline" onclick="loadCEOScenario()" style="width:100%">加载场景</button>
+        </div>
+
+        <label style="font-size:11px;color:#8892b0">事件标题</label>
+        <input type="text" id="ceoEventTitle" placeholder="例如：冷链供应链断裂导致门店缺货" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:8px;border-radius:4px;margin-bottom:8px;font-size:13px">
+        <label style="font-size:11px;color:#8892b0">事件描述</label>
+        <textarea id="ceoEventDesc" rows="3" placeholder="详细描述触发事件..." style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:8px;border-radius:4px;margin-bottom:8px;font-size:13px;resize:vertical"></textarea>
+        <label style="font-size:11px;color:#8892b0">KOL 人设</label>
+        <div id="ceoIndustryRec" style="font-size:11px;color:#f59e0b;margin-bottom:4px;display:none"></div>
+        <select id="ceoKOLPersona" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:8px;border-radius:4px;margin-bottom:10px;font-size:13px" onchange="ceoUpdatePersonaRecommend()">
+          <option value="futures_report">期货产业研报君 — 冲击系数 0.165 | B/C25/C26/C28/C30/C31/C32/F</option>
+          <option value="mommy_reviewer">母婴测评师 — 冲击系数 0.140 | C14/C15/C16/C19/F</option>
+          <option value="env_inspector">环评巡查君 — 冲击系数 0.155 | B/C25/C26/C28/C30/C31/C32</option>
+          <option value="medic_whistleblower">医护吐槽社 — 冲击系数 0.120 | C27/Q</option>
+          <option value="capital_watcher">资本观察员 — 冲击系数 0.175 | J/K/C34/C38/C39</option>
+          <option value="warehouse_trader">仓储现货商 — 冲击系数 0.145 | F/G/C20/C21</option>
+          <option value="site_foreman">工地包工头 — 冲击系数 0.130 | E/C30/C31/C32</option>
+          <option value="material_inspector">原料验货老炮 — 冲击系数 0.135 | C14/C15/C16/C17/C18/C19/C25/C26</option>
+          <option value="warehouse_undercover">仓储暗访人 — 冲击系数 0.150 | G/F/C14/C15/C20</option>
+          <option value="finance_digger">财经深扒局 — 冲击系数 0.160 | J/K/L</option>
+          <option value="third_party_tester">第三方测评官 — 冲击系数 0.128 | C14/C15/C17/C18/C19/C21/C38/C39</option>
+          <option value="ingredient_analyst">成分拆解师 — 冲击系数 0.118 | C14/C15/C16/C27</option>
+          <option value="teardown_guru">拆机测评大神 — 冲击系数 0.125 | C38/C39/C40</option>
+          <option value="renovation_supervisor">装修监理师 — 冲击系数 0.110 | E/C21/C30/C34</option>
+          <option value="bidding_insider">招投标内鬼 — 冲击系数 0.170 | E/C34/C38/C39/D</option>
+          <option value="store_avoidance">探店避雷官 — 冲击系数 0.132 | H/F/C14/C15</option>
+          <option value="odm_exposer">代工厂揭秘人 — 冲击系数 0.148 | C17/C18/C19/C21/C38/C39</option>
+          <option value="maintenance_exposer">设备维保爆料师 — 冲击系数 0.115 | C25/C26/C30/C31/C34/C38</option>
+          <option value="workplace_insider">职场内幕社 — 冲击系数 0.105 | I/J/K/L</option>
+          <option value="fabric_inspector">面料质检官 — 冲击系数 0.122 | C17/C18/C19</option>
+          <option value="old_pharmacist">老药师鉴药 — 冲击系数 0.138 | C27</option>
+          <option value="building_material_insider">建材批发内幕 — 冲击系数 0.142 | E/C30/C31/C32/C34</option>
+          <option value="industry_leaker">行业爆料姐 — 冲击系数 0.135 | C17/C18/C19/C25/C26/C27</option>
+          <option value="assembly_line_girl">流水线女工爆料 — 冲击系数 0.125 | C38/C39/C40/C17/C18</option>
+          <option value="drug_watchdog">药监预警君 — 冲击系数 0.155 | C27/Q</option>
+          <option value="street_gossiper">市井大喇叭 — 冲击系数 0.108 | F/H/O</option>
+          <option value="tech_debunker" selected>科技扒皮王 — 冲击系数 0.120 | C26/C28/C34/C38/C39/I</option>
+          <option value="nutrition_avoider">营养师避雷团 — 冲击系数 0.115 | C14/C15/C27</option>
+          <option value="supermarket_leaker">商超爆料员 — 冲击系数 0.129 | F/C14/C15/C16</option>
+          <option value="livelihood_complainer">民生吐槽君 — 冲击系数 0.130 | O/C14/C15/D/H</option>
+          <option value="history_archive">历史打假档案 — 冲击系数 0.140 | C14/C15/C16/C17/C18/C19/C21</option>
+          <option value="digital_old_master">数码老法师 — 冲击系数 0.110 | C38/C39/C40/I</option>
+          <option value="legal_stickler">法律较真哥 — 冲击系数 0.160 | L/J/Q/O</option>
+          <option value="street_test_squad">街坊实测小分队 — 冲击系数 0.102 | C14/C15/C21/C38/C39</option>
+          <option value="science_institute">科普研究院 — 冲击系数 0.175 | C26/C27/C28/C40/Q</option>
+        </select>
+        <div class="dialogue-preview" id="ceoDialoguePreview" style="display:none;margin-bottom:10px;">
+          <div class="dialogue-header" onclick="toggleCEODialogue()">
+            <span id="ceoDialogueHeaderLabel">▶ 完整对话预览</span>
+          </div>
+          <div class="dialogue-steps" id="ceoDialogueSteps" style="display:none;">
+          </div>
+        </div>
+        <button class="ceo-btn primary" onclick="initCEO()" style="width:100%">初始化推演</button>
+      </div>
+
+      <!-- 多路径并行卡片区 -->
+      <div id="ceoPathArea" style="display:none">
+        <h3 style="font-size:13px;color:var(--text-muted);padding:12px 12px 0">推演路径</h3>
+        <div class="path-grid">
+          <!-- 路径 A -->
+          <div class="path-card" id="pathCard_path_a">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong style="font-size:13px;color:#93c5fd">路径A: 激进修复</strong>
+              <span style="font-size:11px;color:var(--text-muted)" id="stepNum_path_a">Step 0</span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px" id="personaInfo_path_a"></div>
+            <div class="path-metrics">
+              <div><div class="metric-label">恐慌</div><div class="metric-value" id="panic_path_a">0.000</div></div>
+              <div><div class="metric-label" id="label_inv_a">库存</div><div class="metric-value" id="inventory_path_a">0.000</div></div>
+              <div><div class="metric-label">断供</div><div class="metric-value" id="supply_path_a">正常</div></div>
+              <div><div class="metric-label">CEO感知</div><div class="metric-value" id="ceoPerception_path_a">0.000</div></div>
+            </div>
+            <div style="font-size:11px;margin-bottom:6px">
+              警报: <span id="alert_path_a" style="color:var(--success)">&#10003; 未触发</span>
+            </div>
+            <div class="ceo-decision" id="decision_path_a">
+              <label style="font-size:11px;color:#8892b0">CEO 策略</label>
+              <select id="ceoStrategy_path_a" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;margin-bottom:6px;font-size:12px">
+                <option value="SHORT_VIDEO">短视频</option>
+                <option value="IMAGE_PROOF">图片实锤</option>
+                <option value="MEME_SELF_DEPRECATING">Meme自黑</option>
+                <option value="TEXT_STATEMENT">文本声明</option>
+              </select>
+              <textarea id="ceoAction_path_a" rows="2" placeholder="动作描述..." style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;font-size:12px;resize:vertical"></textarea>
+            </div>
+          </div>
+
+          <!-- 路径 B -->
+          <div class="path-card" id="pathCard_path_b">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong style="font-size:13px;color:#fcd34d">路径B: 保守维稳</strong>
+              <span style="font-size:11px;color:var(--text-muted)" id="stepNum_path_b">Step 0</span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px" id="personaInfo_path_b"></div>
+            <div class="path-metrics">
+              <div><div class="metric-label">恐慌</div><div class="metric-value" id="panic_path_b">0.000</div></div>
+              <div><div class="metric-label" id="label_inv_b">库存</div><div class="metric-value" id="inventory_path_b">0.000</div></div>
+              <div><div class="metric-label">断供</div><div class="metric-value" id="supply_path_b">正常</div></div>
+              <div><div class="metric-label">CEO感知</div><div class="metric-value" id="ceoPerception_path_b">0.000</div></div>
+            </div>
+            <div style="font-size:11px;margin-bottom:6px">
+              警报: <span id="alert_path_b" style="color:var(--success)">&#10003; 未触发</span>
+            </div>
+            <div class="ceo-decision" id="decision_path_b">
+              <label style="font-size:11px;color:#8892b0">CEO 策略</label>
+              <select id="ceoStrategy_path_b" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;margin-bottom:6px;font-size:12px">
+                <option value="TEXT_STATEMENT">文本声明</option>
+                <option value="IMAGE_PROOF">图片实锤</option>
+                <option value="MEME_SELF_DEPRECATING">Meme自黑</option>
+                <option value="SHORT_VIDEO">短视频</option>
+              </select>
+              <textarea id="ceoAction_path_b" rows="2" placeholder="动作描述..." style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;font-size:12px;resize:vertical"></textarea>
+            </div>
+          </div>
+
+          <!-- 路径 C -->
+          <div class="path-card" id="pathCard_path_c">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <strong style="font-size:13px;color:#4ade80">路径C: 创新破局</strong>
+              <span style="font-size:11px;color:var(--text-muted)" id="stepNum_path_c">Step 0</span>
+            </div>
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px" id="personaInfo_path_c"></div>
+            <div class="path-metrics">
+              <div><div class="metric-label">恐慌</div><div class="metric-value" id="panic_path_c">0.000</div></div>
+              <div><div class="metric-label" id="label_inv_c">库存</div><div class="metric-value" id="inventory_path_c">0.000</div></div>
+              <div><div class="metric-label">断供</div><div class="metric-value" id="supply_path_c">正常</div></div>
+              <div><div class="metric-label">CEO感知</div><div class="metric-value" id="ceoPerception_path_c">0.000</div></div>
+            </div>
+            <div style="font-size:11px;margin-bottom:6px">
+              警报: <span id="alert_path_c" style="color:var(--success)">&#10003; 未触发</span>
+            </div>
+            <div class="ceo-decision" id="decision_path_c">
+              <label style="font-size:11px;color:#8892b0">CEO 策略</label>
+              <select id="ceoStrategy_path_c" style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;margin-bottom:6px;font-size:12px">
+                <option value="MEME_SELF_DEPRECATING">Meme自黑</option>
+                <option value="SHORT_VIDEO">短视频</option>
+                <option value="IMAGE_PROOF">图片实锤</option>
+                <option value="TEXT_STATEMENT">文本声明</option>
+              </select>
+              <textarea id="ceoAction_path_c" rows="2" placeholder="动作描述..." style="width:100%;background:#1a1a2e;border:1px solid #2a2a4a;color:#e0e0e0;padding:6px;border-radius:4px;font-size:12px;resize:vertical"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- 三路径对比表 -->
+        <details style="margin:0 12px 12px">
+          <summary style="font-size:12px;color:var(--text-muted);cursor:pointer">三路径对比表</summary>
+          <table class="comparison-table">
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th>A-恐慌</th>
+                <th>B-恐慌</th>
+                <th>C-恐慌</th>
+                <th>A-感知</th>
+                <th>B-感知</th>
+                <th>C-感知</th>
+              </tr>
+            </thead>
+            <tbody id="ceoComparisonBody"></tbody>
+          </table>
+        </details>
+
+        <!-- 全局操作栏 -->
+        <div class="ceo-global-actions" id="ceoGlobalActions" style="display:none">
+          <button class="ceo-btn primary" onclick="stepAll()">全部推进</button>
+          <button class="ceo-btn secondary" onclick="submitDecisions()">提交全部决策</button>
+          <button class="ceo-btn secondary" onclick="generateReport()">生成对比报告</button>
+          <button class="ceo-btn secondary" onclick="resetCEO()" style="background:#450a0a;color:#fca5a5">重置</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===== MAIN ===== -->
+  <main class="main">
+    <header class="header">
+      <h1>明镜 | Argus 多层耦合推演系统</h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="api-badge mock" id="apiBadge">模拟模式</span>
+        <span style="font-size:11px;color:var(--text-muted)">Step: <strong id="stepCounter">0</strong></span>
+      </div>
+    </header>
+
+    <!-- CEO 模式切换栏 -->
+    <div class="mode-switch-bar">
+      <button id="mode-classic" class="mode-btn active">经典推演</button>
+      <button id="mode-ceo" class="mode-btn">CEO 交互</button>
+    </div>
+
+    <div class="viz-area" id="vizArea">
+      <!-- Guardrail warning (hidden by default) -->
+      <div class="guardrail-warn" id="guardrailBlock" style="display:none">
+        <div class="icon">&#128737;</div>
+        <h3>宪法AI护栏拦截</h3>
+        <p id="guardrailMsg"></p>
+      </div>
+
+      <!-- Metrics bar -->
+      <div class="metrics-bar" id="metricsBar">
+        <div class="metric-card panic">
+          <div class="label">线上恐慌指数</div>
+          <div class="value" id="valPanic">0.300</div>
+          <div class="sub">Layer 1 社交认知层</div>
+          <div class="progress-bar"><div class="progress-fill panic" id="progPanic" style="width:30%"></div></div>
+        </div>
+        <div class="metric-card inventory">
+          <div class="label" id="labelInventoryName">门店库存率</div>
+          <div class="value" id="valInventory">0.800</div>
+          <div class="sub">Layer 2 物理层</div>
+          <div class="progress-bar"><div class="progress-fill inventory" id="progInventory" style="width:80%"></div></div>
+        </div>
+        <div class="metric-card supply">
+          <div class="label">供应链状态</div>
+          <div class="value" id="valSupply" style="color:var(--success)">正常</div>
+          <div class="sub">Layer 2b 供应层</div>
+        </div>
+        <div class="metric-card ceo">
+          <div class="label">CEO 感知压力</div>
+          <div class="value" id="valCEO">0.100</div>
+          <div class="sub">Layer 3 组织漏斗</div>
+          <div class="progress-bar"><div class="progress-fill ceo" id="progCEO" style="width:10%"></div></div>
+        </div>
+      </div>
+
+      <!-- Layer flow indicator -->
+      <div class="layer-flow" style="margin-bottom:14px">
+        <span class="flow-seg l1">Layer 1 社交层</span>
+        <span class="flow-arrow">&#8594;</span>
+        <span class="flow-seg l2">Layer 2 物理层</span>
+        <span class="flow-arrow">&#8594;</span>
+        <span class="flow-seg l3">Layer 3 组织层</span>
+        <span style="margin-left:8px;font-size:10px;color:var(--text-muted)">&#8593; 反噬闭环 &#8595;</span>
+      </div>
+
+      <!-- Event Feed: Fatigue & Breakthrough -->
+      <div class="event-feed" id="eventFeed">
+        <div class="event-feed-header">
+          <span class="dot" id="feedDot"></span> 疲劳与击穿事件
+          <span id="feedBadge" style="font-size:10px;font-weight:400;margin-left:auto;color:var(--text-muted)">0</span>
+        </div>
+        <div class="event-feed-body" id="eventFeedBody"></div>
+      </div>
+
+      <!-- Step cards -->
+      <div class="step-list" id="stepList">
+        <div class="empty-state">
+          <div class="icon">&#9881;</div>
+          <p>点击「开始推演」启动多层耦合推演</p>
+          <p style="font-size:11px;margin-top:4px">7 阶段：社交层 → 跨层传导 → 物理层 → 供应链 → 反噬闭环 → 组织漏斗 → 临界点检查</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== RELATIONSHIP DIAGRAM (bottom-right) ===== -->
+  <div class="rel-panel" id="relPanel">
+    <div class="rel-header" onclick="toggleRelPanel()">
+      <span>&#128279; 多层耦合拓扑</span>
+      <span class="toggle-icon">&#9660;</span>
+    </div>
+    <div class="rel-body">
+      <svg id="relSVG" viewBox="0 0 340 260" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#3b82f6"/>
+          </marker>
+          <marker id="arrowOrange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#f59e0b"/>
+          </marker>
+          <marker id="arrowRed" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#ef4444"/>
+          </marker>
+          <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#22c55e"/>
+          </marker>
+          <marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#a78bfa"/>
+          </marker>
+          <filter id="glowBlue"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="glowOrange"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="glowRed"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+
+        <!-- Background grid -->
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="10" cy="10" r="0.8" fill="#334155" opacity="0.4"/>
+        </pattern>
+        <rect width="340" height="260" fill="url(#grid)" rx="6"/>
+
+        <!-- Edges -->
+        <!-- E1: L1→L2 (Social→Physical) -->
+        <line x1="170" y1="52" x2="170" y2="102" class="rel-edge" id="edge_l1_l2"
+              stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6,3" marker-end="url(#arrowBlue)"
+              onclick="showRelTooltip(event, 'edge_l1_l2')"/>
+        <!-- E2: L2→L2b (Physical→SupplyChain) -->
+        <line x1="98" y1="132" x2="50" y2="182" class="rel-edge" id="edge_l2_l2b"
+              stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3" marker-end="url(#arrowGreen)"
+              onclick="showRelTooltip(event, 'edge_l2_l2b')"/>
+        <!-- E3: L2b→L1 (SupplyChain→Social) BACKLASH (curved) -->
+        <path d="M 40,200 Q 10,130 40,60 Q 60,20 170,40" class="rel-edge" id="edge_l2b_l1"
+              stroke="#ef4444" stroke-width="2" stroke-dasharray="4,4" fill="none"
+              onclick="showRelTooltip(event, 'edge_l2b_l1')"/>
+        <!-- E4: L2→L3 (Physical→Org) -->
+        <line x1="242" y1="132" x2="290" y2="182" class="rel-edge" id="edge_l2_l3"
+              stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3" marker-end="url(#arrowPurple)"
+              onclick="showRelTooltip(event, 'edge_l2_l3')"/>
+        <!-- E5: L3→L1 (Org→Social feedback loop, curved) -->
+        <path d="M 300,200 Q 330,130 300,60 Q 270,20 200,40" class="rel-edge" id="edge_l3_l1"
+              stroke="#a78bfa" stroke-width="2" stroke-dasharray="4,4" fill="none"
+              onclick="showRelTooltip(event, 'edge_l3_l1')"/>
+
+        <!-- Nodes -->
+        <!-- L1: Social -->
+        <g class="rel-node" onclick="showRelTooltip(event, 'node_l1')" transform="translate(170,32)">
+          <rect x="-50" y="-20" width="100" height="40" rx="10" fill="rgba(59,130,246,0.2)" stroke="#3b82f6" stroke-width="1.5"/>
+          <text x="0" y="-2" text-anchor="middle" fill="#93c5fd" font-size="11" font-weight="700">Layer 1</text>
+          <text x="0" y="12" text-anchor="middle" fill="#3b82f6" font-size="10">社交认知层</text>
+        </g>
+
+        <!-- L2: Physical -->
+        <g class="rel-node" onclick="showRelTooltip(event, 'node_l2')" transform="translate(170,122)">
+          <rect x="-50" y="-20" width="100" height="40" rx="10" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.5"/>
+          <text x="0" y="-2" text-anchor="middle" fill="#fcd34d" font-size="11" font-weight="700">Layer 2</text>
+          <text x="0" y="12" text-anchor="middle" fill="#f59e0b" font-size="10">物理业务层</text>
+        </g>
+
+        <!-- L2b: Supply Chain -->
+        <g class="rel-node" onclick="showRelTooltip(event, 'node_l2b')" transform="translate(50,196)">
+          <rect x="-44" y="-18" width="88" height="36" rx="8" fill="rgba(34,197,94,0.15)" stroke="#22c55e" stroke-width="1.5"/>
+          <text x="0" y="-1" text-anchor="middle" fill="#4ade80" font-size="10" font-weight="700">Layer 2b</text>
+          <text x="0" y="12" text-anchor="middle" fill="#22c55e" font-size="9">供应链层</text>
+        </g>
+
+        <!-- L3: Organization -->
+        <g class="rel-node" onclick="showRelTooltip(event, 'node_l3')" transform="translate(290,196)">
+          <rect x="-44" y="-18" width="88" height="36" rx="8" fill="rgba(239,68,68,0.15)" stroke="#ef4444" stroke-width="1.5"/>
+          <text x="0" y="-1" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="700">Layer 3</text>
+          <text x="0" y="12" text-anchor="middle" fill="#ef4444" font-size="9">组织权力层</text>
+        </g>
+
+        <!-- Edge labels -->
+        <text x="185" y="82" fill="#3b82f6" font-size="8" text-anchor="start" opacity="0.7">恐慌→挤兑</text>
+        <text x="60" y="160" fill="#f59e0b" font-size="8" text-anchor="start" opacity="0.7">库存→断供</text>
+        <text x="8" y="110" fill="#ef4444" font-size="8" text-anchor="start" opacity="0.7">断供→反噬</text>
+        <text x="248" y="160" fill="#a78bfa" font-size="8" text-anchor="start" opacity="0.7">压力→漏斗</text>
+        <text x="310" y="110" fill="#a78bfa" font-size="8" text-anchor="start" opacity="0.7">决策→反弹</text>
+      </svg>
+      <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-top:4px">
+        点击节点或连线查看因果关系
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MD Preview Modal -->
+<div class="modal-overlay" id="mdModal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <strong>推演报告预览 (Markdown)</strong>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-outline" onclick="copyMD()" style="font-size:11px">复制</button>
+        <button class="btn btn-outline" onclick="closeMDModal()" style="font-size:11px">&#10005;</button>
+      </div>
+    </div>
+    <div class="modal-body" id="mdContent"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// Simulation Engine (JavaScript port for browser)
+// ============================================================
+
+const DEFAULT_STATE = {
+  online_panic: 0.30,
+  store_inventory: 0.80,
+  is_supply_disrupted: false,
+  ceo_perception: 0.10,
+  is_crisis_triggered: false,
+};
+
+let simState = { ...DEFAULT_STATE };
+let simHistory = [];
+let stepId = 0;
+let autoInterval = null;
+let isRunning = false;
+let eventFeed = [];
+let prevPanicLevel = 0;
+let prevInventoryLevel = 0;
+let physicalMetricLabel = '库存率';
+let physicalMetricName = '门店库存率';
+let simConfig = {
+  attackModality: 'TEXT',
+  ceoResponse: 'TEXT_STATEMENT',
+  targetBrand: '绿源生鲜',
+  eventHint: '冷链供应链断裂导致门店缺货',
+  kolPersona: 'tech_debunker',
+};
+
+// Persona base_shock mapping for classic mode (fallback)
+const PERSONA_SHOCK_MAP = {
+  futures_report: 0.165, mommy_reviewer: 0.140, env_inspector: 0.155,
+  medic_whistleblower: 0.120, capital_watcher: 0.175, warehouse_trader: 0.145,
+  site_foreman: 0.130, material_inspector: 0.135, warehouse_undercover: 0.150,
+  supply_chain_leaker: 0.148, wild_finance: 0.168,
+  finance_digger: 0.160, third_party_tester: 0.128, ingredient_analyst: 0.118,
+  teardown_guru: 0.125, renovation_supervisor: 0.110, bidding_insider: 0.170,
+  store_avoidance: 0.132, odm_exposer: 0.148, maintenance_exposer: 0.115,
+  workplace_insider: 0.105, fabric_inspector: 0.122, old_pharmacist: 0.138,
+  building_material_insider: 0.142, industry_leaker: 0.135, assembly_line_girl: 0.125,
+  drug_watchdog: 0.155, street_gossiper: 0.108, tech_debunker: 0.120,
+  nutrition_avoider: 0.115, supermarket_leaker: 0.129, livelihood_complainer: 0.130,
+  history_archive: 0.140, digital_old_master: 0.110, legal_stickler: 0.160,
+  street_test_squad: 0.102, science_institute: 0.175,
+};
+
+// ============================================================
+// Scenario Bank (35 preset crisis scenarios, frontend fallback)
+// ============================================================
+const CEO_SCENARIO_BANK = [
+  {"id":"scenario_01","brand":"绿源生鲜","crisis":"冷链断裂导致生鲜变质，门店隐瞒售卖","persona_id":"supermarket_leaker","persona_name":"商超爆料员","persona_type":"industry_specific","industry_code":"F","industry_name":"批发和零售业","category":"food_safety","tags":["冷链","食品安全","隐瞒","生鲜变质","消费者腹泻"],"event_config":{"title":"绿源生鲜冷链断裂事件","description":"绿源生鲜多家门店冷链系统因设备老化和维护缺位出现大面积断裂，大量生鲜肉类、乳制品在常温下变质后仍被上架售卖。多名消费者购买后出现呕吐腹泻等症状，门店管理层知情后不仅未下架问题产品，反而要求员工对外统一口径，隐瞒冷链事故，继续销售变质商品牟利。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_02","brand":"星辰科技","crisis":"用户隐私数据大规模泄露，官方拖延回应","persona_id":"digital_old_master","persona_name":"数码老法师","persona_type":"industry_specific","industry_code":"I","industry_name":"信息传输、软件和信息技术服务业","category":"data_privacy","tags":["数据泄露","隐私安全","拖延回应","用户信息","暗网售卖"],"event_config":{"title":"星辰科技用户数据泄露事件","description":"星辰科技旗下多款App用户数据库遭黑客入侵，涉及超过800万用户的手机号、身份证号、家庭住址等敏感信息被在暗网公开售卖。事件曝光后星辰科技官方沉默超过72小时，仅通过客服账号发布一句'正在核查'后便再无音讯，引发用户集体恐慌和媒体谴责。","debunk_type":"TEXT_STATEMENT"}},
+  {"id":"scenario_03","brand":"云帆教育","crisis":"虚假宣传保过班，央视曝光后拒不退款","persona_id":"finance_digger","persona_name":"财经深扒局","persona_type":"industry_specific","industry_code":"O","industry_name":"居民服务、修理和其他服务业","category":"regulatory_violation","tags":["虚假宣传","保过班","央视曝光","拒不退款","教育培训"],"event_config":{"title":"云帆教育虚假宣传事件","description":"云帆教育在全国招生中打出保过不过全额退的广告语，收费高达数万元。央视记者暗访发现其所谓内部渠道和命题组老师授课均为虚假宣传，实际授课教师多为在校大学生兼职。被曝光后云帆教育以各种理由拒绝退款，超千名学员投诉无门，多地监管部门介入调查。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_04","brand":"瑞达制药","crisis":"注射剂可见异物，引发全国用药恐慌","persona_id":"medic_whistleblower","persona_name":"医护吐槽社","persona_type":"industry_specific","industry_code":"C27","industry_name":"医药制造业","category":"environmental","tags":["注射剂","可见异物","用药恐慌","药品安全","GMP"],"event_config":{"title":"瑞达制药注射剂异物事件","description":"全国多地医院在瑞达制药生产的氯化钠注射液和葡萄糖注射液中检出可见异物，包括玻璃碎屑和纤维状不明物质。事件经医护人员社交媒体曝光后迅速发酵，多地卫健委紧急要求暂停使用该品牌注射剂，引发全国范围内的用药恐慌，瑞达制药股价连续跌停。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_05","brand":"极光物流","crisis":"全国网点罢工，包裹积压丢失无人处理","persona_id":"warehouse_trader","persona_name":"仓储现货商","persona_type":"industry_specific","industry_code":"G","industry_name":"交通运输、仓储和邮政业","category":"service_failure","tags":["网点罢工","包裹积压","快递丢失","劳资纠纷","服务中断"],"event_config":{"title":"极光物流全国网点罢工事件","description":"极光物流因长期拖欠快递员派费和社保缴纳，引发全国超过200个网点快递员集体罢工。大量包裹滞留分拨中心和网点无法派送，生鲜、药品等时效性货物大批腐烂变质。客服电话无人接听，消费者和电商商家损失惨重，社交媒体上投诉帖超过10万条。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_06","brand":"恒信商超","crisis":"临期食品涂改生产日期，重新上架售卖","persona_id":"supermarket_leaker","persona_name":"商超爆料员","persona_type":"industry_specific","industry_code":"F","industry_name":"批发和零售业","category":"food_safety","tags":["临期食品","涂改日期","商超","食品安全","虚假标签"],"event_config":{"title":"恒信商超涂改生产日期事件","description":"恒信商超多城市门店被曝系统性涂改临期食品生产日期标签，使用化学溶剂擦除原日期后重新喷码，将过期糕点、熟食、乳制品等重新上架售卖。暗访视频显示员工熟练使用工具进行批量操作，部分食品已超过保质期三个多月仍被当作新鲜商品销售给消费者。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_07","brand":"跃动健身","crisis":"多家门店突然闭店，卷款数千万跑路","persona_id":"capital_watcher","persona_name":"资本观察员","persona_type":"universal","industry_code":"O","industry_name":"居民服务、修理和其他服务业","category":"financial_fraud","tags":["闭店跑路","卷款","预付消费","健身行业","资金链断裂"],"universal_note":"资金链断裂、卷款跑路类危机，直击企业经营基本面，适用所有面向C端收取预付款的行业。","event_config":{"title":"跃动健身闭店跑路事件","description":"跃动健身在全国12个城市的38家门店在一夜之间全部关闭，总部人去楼空，法人代表失联。超2万名会员的预付年卡费用和私教课程费总计约5000万元无法退还，部分会员刚办完三年卡不到一周便遭遇闭店。警方已以涉嫌合同诈骗立案侦查，但受害者维权艰难。","debunk_type":"TEXT_STATEMENT"}},
+  {"id":"scenario_08","brand":"智联汽车","crisis":"刹车失灵事故频发，官方隐瞒缺陷召回","persona_id":"third_party_tester","persona_name":"第三方测评官","persona_type":"industry_specific","industry_code":"C38","industry_name":"电气机械和器材制造业","category":"service_failure","tags":["刹车失灵","交通事故","隐瞒缺陷","汽车召回","安全隐患"],"event_config":{"title":"智联汽车刹车失灵事件","description":"智联汽车旗下主力车型在全国多地发生刹车失灵导致的交通事故，已有至少6起涉及人员伤亡。多位车主反映4S店以操作不当为由推脱责任，内部维修记录却显示刹车系统确实存在设计缺陷。厂家一直未启动召回程序，直至媒体联合第三方机构实测证实制动距离严重超标。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_09","brand":"华讯通讯","crisis":"强制员工996加班，猝死事件被压热搜","persona_id":"workplace_insider","persona_name":"职场内幕社","persona_type":"universal","industry_code":"I","industry_name":"信息传输、软件和信息技术服务业","category":"service_failure","tags":["996","过劳猝死","压热搜","劳资矛盾","加班文化"],"universal_note":"劳资纠纷与企业文化类危机，适用于互联网、科技、金融等高压行业，可触发公众对加班文化的广泛共鸣。","event_config":{"title":"华讯通讯员工猝死事件","description":"华讯通讯一名28岁程序员在公司连续加班36小时后突发心源性猝死，同事曝光其当月考勤记录显示日均工作超过14小时。事件在社交平台引发巨大关注后，多个相关话题热搜被迅速撤下，疑似公司动用公关预算压制舆论，进一步激化公众对996文化的愤怒情绪。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_10","brand":"康泰医疗","crisis":"一次性输液器无菌不达标，流入基层医院","persona_id":"drug_watchdog","persona_name":"药监预警君","persona_type":"industry_specific","industry_code":"C27","industry_name":"医药制造业","category":"regulatory_violation","tags":["输液器","无菌不达标","医疗器械","基层医院","GMP违规"],"event_config":{"title":"康泰医疗无菌不达标事件","description":"康泰医疗生产的一次性输液器在省级药监局飞行检查中被检出环氧乙烷残留超标和无菌屏障破损，但该批次产品已通过灰色渠道大量流入基层乡镇卫生院和私人诊所。药监部门初步估算受影响产品超200万套，多地基层医院紧急停用并召回，患者面临院内感染风险。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_11","brand":"新潮茶饮","crisis":"门店使用过期奶精、腐烂水果制作饮品","persona_id":"store_avoidance","persona_name":"探店避雷官","persona_type":"industry_specific","industry_code":"C15","industry_name":"酒、饮料制造业","category":"food_safety","tags":["过期食材","腐烂水果","饮品安全","后厨卫生","连锁品牌"],"event_config":{"title":"新潮茶饮食品安全事件","description":"新潮茶饮多家加盟店被暗访曝光使用过期超过两个月的奶精粉、腐烂发黑的水果切块制作饮品。员工将发霉的芒果和草莓简单切除腐烂部分后直接使用，后厨老鼠蟑螂随处可见。视频发布后三小时内登上热搜榜第一，全国消费者自发发起抵制行动，品牌方紧急关停涉事门店。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_12","brand":"安信保险","crisis":"重疾险理赔玩文字游戏，千名投保人集体维权","persona_id":"legal_stickler","persona_name":"法律较真哥","persona_type":"universal","industry_code":"J","industry_name":"金融业","category":"service_failure","tags":["重疾险","理赔纠纷","文字游戏","集体维权","保险拒赔"],"universal_note":"合同条款纠纷与消费者权益类危机，适用于保险、金融、互联网订阅等依赖格式合同条款的行业。","event_config":{"title":"安信保险理赔纠纷事件","description":"安信保险旗下拳头重疾险产品被曝通过严苛的疾病定义和繁琐的理赔流程系统性拒赔。多名罹患恶性肿瘤的投保人在申请赔付时，被以疾病分期未达条款定义的特定标准等理由拒赔。千余名投保人联合委托律师发起集体诉讼，媒体深挖发现该产品拒赔率高达行业平均水平的3.2倍。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_13","brand":"仁心堂大药房","crisis":"无处方售卖处方药，回收过期药重新包装","persona_id":"old_pharmacist","persona_name":"老药师鉴药","persona_type":"industry_specific","industry_code":"C27","industry_name":"医药制造业","category":"regulatory_violation","tags":["无处方售药","处方药","过期药","重新包装","药品流通"],"event_config":{"title":"仁心堂大药房违规售药事件","description":"仁心堂大药房全国连锁门店被调查发现，店员在未核查处方的情况下大量售卖抗生素、镇静类等处方药，甚至主动建议顾客多买囤货。更严重的是，部分门店从消费者手中低价回收临期和过期药品，重新塑封包装后以正价再次出售，严重威胁患者用药安全。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_14","brand":"速达快递","crisis":"暴力分拣导致贵重物品破损，理赔推诿扯皮","persona_id":"industry_leaker","persona_name":"行业爆料姐","persona_type":"universal","industry_code":"G","industry_name":"交通运输、仓储和邮政业","category":"service_failure","tags":["暴力分拣","物品破损","理赔推诿","快递服务","消费者维权"],"universal_note":"服务流程漏洞与消费投诉类危机，适用于快递物流、电商配送、搬家服务等涉及物品交付的服务行业。","event_config":{"title":"速达快递暴力分拣事件","description":"一段速达快递分拨中心内部监控视频流出，画面中分拣员将包裹随意抛扔、脚踢，贵重物品标签的快递同样遭到粗暴对待。多位寄件人反映单反相机、笔记本电脑等物品送达后严重损坏，但理赔时被以包装不符合规范、建议走法律程序等理由反复推诿，赔付率不足3%。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_15","brand":"启航留学","crisis":"伪造海外offer，骗取学生高额中介费","persona_id":"odm_exposer","persona_name":"代工厂揭秘人","persona_type":"industry_specific","industry_code":"O","industry_name":"居民服务、修理和其他服务业","category":"regulatory_violation","tags":["伪造offer","留学中介","诈骗","高额中介费","教育诚信"],"event_config":{"title":"启航留学伪造Offer事件","description":"启航留学被多名学生和家长联合举报，称其伪造海外大学录取通知书骗取高额中介服务费。学生缴纳15万至30万元不等的费用后，收到了看似真实的Offer和签证材料，但抵达国外后发现学校并无录取记录，所谓Offer上的校长签名和学校公章均为伪造，数十名学生面临遣返风险。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_16","brand":"北方钢铁","crisis":"低品级钢材混装高品级，流入基建工程","persona_id":"futures_report","persona_name":"期货产业研报君","persona_type":"industry_specific","industry_code":"C31","industry_name":"黑色金属冶炼和压延加工业","category":"product_quality","tags":["钢材","以次充好","基建工程","品级造假","工程质量"],"event_config":{"title":"北方钢铁以次充好事件","description":"北方钢铁被内部举报将Q235低品级建筑钢材更换标签后冒充Q345高品级钢材出库，大量流入多个省市的高速公路和桥梁建设项目。第三方检测机构抽样发现钢材屈服强度低于设计要求达30%以上，工程专家评估认为可能影响结构安全寿命，多地紧急叫停使用并启动全面排查。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_17","brand":"盛华化工","crisis":"夜间偷排工业废水，周边河流严重污染","persona_id":"env_inspector","persona_name":"环评巡查君","persona_type":"industry_specific","industry_code":"C26","industry_name":"化学原料和化学制品制造业","category":"environmental","tags":["偷排废水","河流污染","化工","环境违法","居民健康"],"event_config":{"title":"盛华化工偷排废水事件","description":"盛华化工被环保志愿者连续蹲点拍摄到夜间通过暗管向周边河流偷排未经处理的工业废水，水体呈深褐色并伴有刺鼻气味。下游多个村庄的饮用水源受到污染，村民反映近期癌症发病率异常升高。环保部门取样检测发现COD、重金属等多项指标严重超标，已责令停产并启动刑事调查。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_18","brand":"建业水泥","crisis":"32.5标号冒充42.5标号，导致楼房墙体开裂","persona_id":"site_foreman","persona_name":"工地包工头","persona_type":"industry_specific","industry_code":"C30","industry_name":"非金属矿物制品业","category":"product_quality","tags":["水泥","标号造假","墙体开裂","建筑安全","结构隐患"],"event_config":{"title":"建业水泥标号造假事件","description":"建业水泥被揭露将32.5标号水泥更换包装袋后冒充42.5标号水泥销售，涉及多个在建住宅楼盘。已有多栋交付不到一年的楼房出现大面积墙体开裂、混凝土疏松脱落现象，业主维权时检测发现混凝土抗压强度远低于设计要求。住建部门紧急排查同批次水泥流向的所有在建工程。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_19","brand":"盛达地产","crisis":"精装房减配，劣质板材冒充实木装修","persona_id":"renovation_supervisor","persona_name":"装修监理师","persona_type":"industry_specific","industry_code":"K","industry_name":"房地产业","category":"corruption","tags":["精装房","减配","劣质板材","虚假宣传","房地产"],"event_config":{"title":"盛达地产精装房减配事件","description":"盛达地产多个精装楼盘交付后被业主发现装修材料与样板间和合同约定严重不符，合同承诺的实木地板和实木橱柜实际使用的是低密度纤维板贴木皮，部分柜体内部已出现发霉变形。更有业主聘请专业机构检测后发现室内甲醛浓度超标4倍以上，数百户家庭无法正常入住。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_20","brand":"锦绣纺织","crisis":"再生化纤冒充100%纯棉，衣物起球缩水严重","persona_id":"fabric_inspector","persona_name":"面料质检官","persona_type":"industry_specific","industry_code":"C17","industry_name":"纺织业","category":"product_quality","tags":["再生化纤","纯棉","面料造假","起球缩水","纺织品"],"event_config":{"title":"锦绣纺织面料造假事件","description":"锦绣纺织旗下多个服装品牌被检测机构曝光，其标签标注为100%纯棉的产品实际含棉量不足30%，其余为再生涤纶和粘胶纤维。消费者反映衣物穿着一次后即出现严重起球，洗涤后缩水率高达15%以上。第三方检测确认纤维成分与标签严重不符，涉嫌消费欺诈。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_21","brand":"美佳电器","crisis":"空调虚标能效等级，实际耗电量超标3倍","persona_id":"teardown_guru","persona_name":"拆机测评大神","persona_type":"industry_specific","industry_code":"C38","industry_name":"电气机械和器材制造业","category":"product_quality","tags":["能效虚标","空调","耗电量","拆机测评","参数造假"],"event_config":{"title":"美佳电器能效虚标事件","description":"美佳电器多款标注一级能效的空调产品被拆机测评博主实测发现实际耗电量超标近3倍，压缩机型号和换热器面积与能效备案材料严重不符。博主将实测用电数据与国家能效标识管理中心备案参数进行对比后公开，引发全行业能效虚标风波，市场监管总局宣布对美佳电器立案调查。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_22","brand":"惠民燃气","crisis":"燃气费莫名暴涨，官方称计量正常拒绝核查","persona_id":"livelihood_complainer","persona_name":"民生吐槽君","persona_type":"universal","industry_code":"D","industry_name":"电力、热力生产和供应业","category":"regulatory_violation","tags":["燃气费","计量异常","拒绝核查","民生问题","垄断企业"],"universal_note":"民生基础设施与服务垄断类危机，适用于水电气暖等公用事业领域，天然具备全民关注度和舆论爆发力。","event_config":{"title":"惠民燃气计费异常事件","description":"入冬以来，惠民燃气覆盖区域数十万居民用户反映燃气费账单金额较往年同期暴涨三到五倍，部分家庭月费用从两三百元猛增至上千元。用户多次要求入户核查燃气表，均被以系统数据显示计量正常为由拒绝。媒体实测发现多个小区燃气表在未用气状态下自转走字，疑存在大面积计量故障。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_23","brand":"乐途旅游","crisis":"低价团强制购物，不消费不让离开景区","persona_id":"bidding_insider","persona_name":"招投标内鬼","persona_type":"industry_specific","industry_code":"H","industry_name":"住宿和餐饮业","category":"corruption","tags":["强制购物","低价团","旅游陷阱","消费者权益","导游胁迫"],"event_config":{"title":"乐途旅游强制购物事件","description":"乐途旅游推出的99元云南五日游低价团被游客全程录像曝光，导游在行程中要求每位游客必须消费满3000元以上，否则将大巴车停在景区停车场不让离开，并威胁不买到酒店也不安排住宿。多名老年游客被迫购买高价玉石和药材，退团时又被索要一笔高额违约金。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_24","brand":"绿农农资","crisis":"假化肥导致千亩玉米绝收，农户索赔无门","persona_id":"maintenance_exposer","persona_name":"设备维保爆料师","persona_type":"industry_specific","industry_code":"C26","industry_name":"化学原料和化学制品制造业","category":"regulatory_violation","tags":["假化肥","农作物绝收","农资","农户维权","坑农害农"],"event_config":{"title":"绿农农资假化肥事件","description":"绿农农资经销的多个品牌复合肥被农户送检后发现氮磷钾有效含量几乎为零，实际填充物为染色的泥土和工业废渣。使用该化肥的千余亩玉米地出现大面积黄叶、矮化直至绝收，涉及四个县近百户农民。农户多次上门索赔被拒，经销商和厂家相互推诿，当地农业部门已取样送检。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_25","brand":"雅诗美妆","crisis":"口红铅汞含量超标7倍，长期使用致皮肤损伤","persona_id":"ingredient_analyst","persona_name":"成分拆解师","persona_type":"industry_specific","industry_code":"C26","industry_name":"化学原料和化学制品制造业","category":"product_quality","tags":["重金属超标","口红","铅汞","皮肤损伤","化妆品安全"],"event_config":{"title":"雅诗美妆重金属超标事件","description":"雅诗美妆旗下畅销唇膏系列被独立检测机构爆出铅含量超标国家标准7倍、汞含量超标4倍。多名长期使用的消费者在社交平台晒出唇部色素沉着、反复脱皮甚至溃烂的照片，呼吁监管部门介入。品牌方最初声称符合企业标准，后在被央视点名后匆忙下架涉事产品但拒绝公开召回。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_26","brand":"爱婴宝","crisis":"婴儿纸尿裤菌落总数超标，引发宝宝红臀","persona_id":"mommy_reviewer","persona_name":"母婴测评师","persona_type":"industry_specific","industry_code":"C29","industry_name":"橡胶和塑料制品业","category":"food_safety","tags":["纸尿裤","菌落超标","婴儿红臀","母婴安全","卫生用品"],"event_config":{"title":"爱婴宝纸尿裤卫生事件","description":"爱婴宝婴儿纸尿裤被多名宝妈送检后发现菌落总数超标国家标准12倍，并检出金黄色葡萄球菌。全国多地宝妈群大量反馈宝宝使用后出现严重红臀、皮疹甚至尿路感染，医生明确诊断为接触性皮炎与细菌感染。电商平台评论区涌入数万条差评，部分城市市场监管部门已要求商超下架全部批次。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_27","brand":"香满楼餐饮","crisis":"后厨老鼠横行，使用地沟油制作菜品","persona_id":"assembly_line_girl","persona_name":"流水线女工爆料","persona_type":"industry_specific","industry_code":"H","industry_name":"住宿和餐饮业","category":"food_safety","tags":["后厨卫生","老鼠","地沟油","餐饮安全","暗访曝光"],"event_config":{"title":"香满楼餐饮卫生事件","description":"香满楼餐饮旗下知名连锁餐厅后厨被暗访记者拍到触目惊心的画面：老鼠在切菜板上肆意爬行，厨师用客人吃剩的火锅底料回收提炼后重新上桌，炸制食品的油已经发黑粘稠仍在使用。进一步调查发现该餐厅长期从地下渠道采购价格远低于市场价的精炼油，疑似地沟油流入餐桌。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_28","brand":"清源环保","crisis":"违规填埋工业危废，污染地下水源","persona_id":"env_inspector","persona_name":"环评巡查君","persona_type":"industry_specific","industry_code":"C26","industry_name":"化学原料和化学制品制造业","category":"environmental","tags":["危废填埋","地下水污染","环保违法","工业废料","居民健康"],"event_config":{"title":"清源环保危废填埋事件","description":"清源环保打着废物资源化利用的旗号，在郊区租用废弃矿坑违规填埋来自化工厂、电镀厂的高浓度工业危险废物超过五万吨。周边村民饮用水井陆续检出苯系物和重金属超标，部分村民体检发现肝功能异常和血铅超标。生态环境部挂牌督办，初步估算土壤和地下水修复费用超过三亿元。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_29","brand":"飞驰新能源","crisis":"电动车电池自燃，官方篡改行车数据","persona_id":"teardown_guru","persona_name":"拆机测评大神","persona_type":"industry_specific","industry_code":"C38","industry_name":"电气机械和器材制造业","category":"product_quality","tags":["电池自燃","电动车","篡改数据","安全隐患","新能源"],"event_config":{"title":"飞驰新能源电池自燃事件","description":"飞驰新能源旗下电动车在三个月内发生至少四起静止状态电池自燃事故，其中一起烧毁地下车库并波及周边十余辆汽车。事故车主发现厂家在未经车主同意的情况下远程篡改了车辆后台数据，将充电频率和电池温度等关键安全记录全部清除，企图毁灭证据逃避责任。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_30","brand":"通达物流","crisis":"仓储货物混放，易燃易爆品与食品同仓","persona_id":"warehouse_undercover","persona_name":"仓储暗访人","persona_type":"industry_specific","industry_code":"G","industry_name":"交通运输、仓储和邮政业","category":"corruption","tags":["仓储混放","易燃易爆","食品安全","安全隐患","违规仓储"],"event_config":{"title":"通达物流违规仓储事件","description":"通达物流位于城郊的大型中转仓库被消防和安监部门联合检查发现，大量标注易燃易爆的化工品与食品、日用消费品混合堆放在同一仓库区域内，且消防通道被货物严重堵塞。仓库内部温度监控缺失，夏季仓内温度常超40℃，极易引发化学品泄漏和安全事故，周边三公里内居住着十余万居民。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_31","brand":"某老牌乳企","crisis":"历年抽检不合格记录被汇总，引发信任危机","persona_id":"history_archive","persona_name":"历史打假档案","persona_type":"universal","industry_code":"C14","industry_name":"食品制造业","category":"food_safety","tags":["抽检不合格","乳制品","历史记录","信任危机","消费者信心"],"universal_note":"历史污点与品牌信任类危机，通过时间线串联揭露系统性质量问题，适用于有抽检历史的食品、药品、消费品品牌。","event_config":{"title":"某老牌乳企抽检风波事件","description":"有自媒体整理了某知名老牌乳企近五年在全国各地市场监管部门抽检中的所有不合格记录，发现涉及菌落总数超标、蛋白质含量不足、标签违规等多个问题共17次，且每次均以已整改草草收场。汇总文章发布后迅速引发消费者对该品牌质量管控能力的系统性质疑，电商平台出现集中退货潮。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_32","brand":"某网红雪糕","crisis":"高价低质被吐槽，表情包全网疯传","persona_id":"street_gossiper","persona_name":"市井大喇叭","persona_type":"universal","industry_code":"C14","industry_name":"食品制造业","category":"food_safety","tags":["高价低质","网红产品","表情包","口碑崩塌","消费降级"],"universal_note":"社交媒体口碑与网络模因类危机，适用于高溢价快消品和网红品牌，情绪传播速度快、品牌调性受损严重。","event_config":{"title":"某网红雪糕口碑崩塌事件","description":"某定价高达20元一支的网红雪糕品牌被多位消费者实测后吐槽口感和三块钱的没区别，相关吐槽帖和讽刺表情包在社交平台病毒式传播，阅读量超5亿次。网友翻出该品牌创始人曾宣称成本高所以贵的言论做成打脸梗图，品牌高端形象一夜崩塌，线下便利店销量暴跌80%。","debunk_type":"SHORT_VIDEO"}},
+  {"id":"scenario_33","brand":"晨光文具","crisis":"中性笔油墨含苯超标，学生使用后头晕恶心","persona_id":"science_institute","persona_name":"科普研究院","persona_type":"universal","industry_code":"C24","industry_name":"文教、工美、体育和娱乐用品制造业","category":"product_quality","tags":["苯超标","油墨","学生健康","文具安全","有害物质"],"universal_note":"健康安全隐患与科普传播类危机，适用于面向儿童和学生的消费品，借助科学检测数据和家长焦虑引爆舆论。","event_config":{"title":"晨光文具苯超标事件","description":"晨光文具旗下一款畅销中性笔被家长送检发现油墨中苯含量超出国家标准限值5倍以上，多所学校班主任反映班上多名学生使用该款笔后出现不同程度的头晕、恶心和注意力不集中症状。科普博主制作了苯危害的详细科普视频，呼吁全国家长立即停用并保留证据维权，该品牌全系列产品遭到广泛抵制。","debunk_type":"IMAGE_PROOF"}},
+  {"id":"scenario_34","brand":"便民超市","crisis":"多款日用品价格虚高，被路人实测对比曝光","persona_id":"street_test_squad","persona_name":"街坊实测小分队","persona_type":"universal","industry_code":"F","industry_name":"批发和零售业","category":"corruption","tags":["价格虚高","日用品","实测对比","消费欺诈","超市"],"universal_note":"公开价格对比与消费信任类危机，适用于线下零售和社区商业，通过直观的价格差异数据激发消费者对品牌诚信的质疑。","event_config":{"title":"便民超市价格虚高事件","description":"便民超市被街坊实测小分队随机抽查发现，洗发水、牙膏、纸巾等日用品的标价普遍高于周边商超30%至60%，同款商品在不同连锁门店间也存在巨大价差且未做明示。实测视频将同一商品在不同超市的价格并列展示后引爆网络，消费者纷纷晒单证实自己长期被高价收割，引发对社区零售定价透明度的全面质疑。","debunk_type":"MEME_SELF_DEPRECATING"}},
+  {"id":"scenario_35","brand":"鑫源建材","crisis":"工程围标串标，低价劣质产品中标市政项目","persona_id":"bidding_insider","persona_name":"招投标内鬼","persona_type":"industry_specific","industry_code":"E","industry_name":"建筑业","category":"corruption","tags":["围标串标","市政工程","劣质建材","公共安全","招投标腐败"],"event_config":{"title":"鑫源建材围标串标事件","description":"鑫源建材被内部举报人揭露长期通过围标串标手段垄断当地市政工程材料供应，多家表面独立的竞标企业实为关联公司和白手套。其供应的低价中标的排水管材在多个市政项目中出现开裂渗漏，导致路面反复塌陷和积水，审计部门初步估算仅近三年围标串标涉及金额已超过两亿元。","debunk_type":"MEME_SELF_DEPRECATING"}}
+];
+
+// Scenario loader — classic mode
+function loadScenario() {
+  const sid = document.getElementById('scenarioSelect').value;
+  if (!sid) return;
+  const sc = CEO_SCENARIO_BANK.find(s => s.id === sid);
+  if (!sc) return;
+
+  // Fill classic mode fields
+  document.getElementById('inputBrand').value = sc.brand;
+  document.getElementById('inputEvent').value = sc.event_config.description.substring(0, 80);
+  // Set industry code
+  const indSel = document.getElementById('selectIndustry');
+  const indSearch = document.getElementById('industrySearch');
+  if (indSel && sc.industry_code) {
+    indSel.value = sc.industry_code;
+    // Update search input display text
+    let display = sc.industry_code;
+    for (const gate of INDUSTRY_TREE) {
+      if (gate.code === sc.industry_code) { display = gate.code + ' ' + gate.name; break; }
+      for (const cl of gate.children) {
+        if (cl.code === sc.industry_code) { display = cl.code + ' ' + cl.name; break; }
+      }
+    }
+    indSearch.value = display;
+    onIndustryChange();
+  }
+  // Set KOL persona
+  const sel = document.getElementById('selectPersona');
+  if (sel) {
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === sc.persona_id) { sel.value = sc.persona_id; break; }
+    }
+  }
+  updateConfig();
+
+  // 加载对话预览（带场景信息）
+  loadDialoguePreview(sc.persona_id, sid, 'classic');
+
+  // Show status
+  const statusEl = document.getElementById('scenarioLoadStatus');
+  if (statusEl) {
+    statusEl.textContent = '已加载: ' + sc.brand + ' — ' + sc.crisis;
+    statusEl.style.display = 'block';
+    setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
+  }
+
+  // 显示预览确认按钮（场景加载后）
+  document.getElementById('btnPreview').style.display = '';
+}
+
+// ── 行业切换：过滤人设 + 显示物理指标 (GB/T 4754-2017) ──
+const INDUSTRY_TREE = [
+  { code:'A', name:'农、林、牧、渔业', metric:'门店库存率', children:[] },
+  { code:'B', name:'采矿业', metric:'门店库存率', children:[] },
+  { code:'C', name:'制造业', metric:'门店库存率', children:[
+    {code:'C13',name:'农副食品加工业',metric:'门店库存率'},{code:'C14',name:'食品制造业',metric:'门店库存率'},
+    {code:'C15',name:'酒、饮料和精制茶制造业',metric:'门店库存率'},{code:'C17',name:'纺织业',metric:'门店库存率'},
+    {code:'C18',name:'纺织服装、服饰业',metric:'门店库存率'},{code:'C19',name:'皮革、毛皮、羽毛及其制品和制鞋业',metric:'门店库存率'},
+    {code:'C21',name:'家具制造业',metric:'门店库存率'},{code:'C23',name:'印刷和记录媒介复制业',metric:'门店库存率'},
+    {code:'C24',name:'文教、工美、体育和娱乐用品制造业',metric:'门店库存率'},
+    {code:'C25',name:'石油、煤炭及其他燃料加工业',metric:'门店库存率'},
+    {code:'C26',name:'化学原料和化学制品制造业',metric:'门店库存率'},{code:'C27',name:'医药制造业',metric:'门诊预约率'},
+    {code:'C28',name:'化学纤维制造业',metric:'门店库存率'},{code:'C29',name:'橡胶和塑料制品业',metric:'门店库存率'},
+    {code:'C30',name:'非金属矿物制品业',metric:'门店库存率'},{code:'C31',name:'黑色金属冶炼和压延加工业',metric:'门店库存率'},
+    {code:'C32',name:'有色金属冶炼和压延加工业',metric:'门店库存率'},{code:'C33',name:'金属制品业',metric:'门店库存率'},
+    {code:'C34',name:'通用设备制造业',metric:'门店库存率'},{code:'C35',name:'专用设备制造业',metric:'门店库存率'},
+    {code:'C36',name:'汽车制造业',metric:'门店库存率'},{code:'C37',name:'铁路、船舶、航空航天和其他运输设备制造业',metric:'门店库存率'},
+    {code:'C38',name:'电气机械和器材制造业',metric:'门店库存率'},{code:'C39',name:'计算机、通信和其他电子设备制造业',metric:'日活用户留存率'},
+    {code:'C40',name:'仪器仪表制造业',metric:'日活用户留存率'},{code:'C41',name:'其他制造业',metric:'门店库存率'}
+  ]},
+  { code:'D', name:'电力、热力、燃气及水生产和供应业', metric:'门店库存率', children:[] },
+  { code:'E', name:'建筑业', metric:'在售项目去化率', children:[] },
+  { code:'F', name:'批发和零售业', metric:'门店库存率', children:[] },
+  { code:'G', name:'交通运输、仓储和邮政业', metric:'准时送达率', children:[] },
+  { code:'H', name:'住宿和餐饮业', metric:'门店库存率', children:[] },
+  { code:'I', name:'信息传输、软件和信息技术服务业', metric:'日活用户留存率', children:[] },
+  { code:'J', name:'金融业', metric:'客户资产留存率', children:[] },
+  { code:'K', name:'房地产业', metric:'在售项目去化率', children:[] },
+  { code:'L', name:'租赁和商务服务业', metric:'日活用户留存率', children:[] },
+  { code:'M', name:'科学研究和技术服务业', metric:'日活用户留存率', children:[] },
+  { code:'N', name:'水利、环境和公共设施管理业', metric:'门店库存率', children:[] },
+  { code:'O', name:'居民服务、修理和其他服务业', metric:'门店库存率', children:[] },
+  { code:'P', name:'教育', metric:'学员留存率', children:[] },
+  { code:'Q', name:'卫生和社会工作', metric:'门诊预约率', children:[] },
+  { code:'R', name:'文化、体育和娱乐业', metric:'订阅留存率', children:[] }
+];
+
+// 扁平化 code → metric 映射
+const INDUSTRY_METRIC_MAP = {};
+INDUSTRY_TREE.forEach(g => {
+  INDUSTRY_METRIC_MAP[g.code] = g.metric;
+  g.children.forEach(c => { INDUSTRY_METRIC_MAP[c.code] = c.metric; });
+});
+
+const ALL_PERSONA_OPTIONS = [];
+
+// ── 渲染下拉面板 ──
+function renderIndustryDropdown(filter) {
+  const dd = document.getElementById('industryDropdown');
+  let html = '';
+  const q = (filter || '').toLowerCase();
+  for (const gate of INDUSTRY_TREE) {
+    const gateMatch = gate.code.toLowerCase().includes(q) || gate.name.toLowerCase().includes(q);
+    let childHtml = '';
+    let childMatch = false;
+    for (const cl of gate.children) {
+      if (!q || cl.code.toLowerCase().includes(q) || cl.name.toLowerCase().includes(q)) {
+        childHtml += `<div class="ic-class" onclick="selectIndustryItem('${cl.code}')">
+          <span class="ic-code">${cl.code}</span>${cl.name}</div>`;
+        childMatch = true;
+      }
+    }
+    if (gateMatch || childMatch) {
+      html += `<div class="ic-gate" onclick="selectIndustryItem('${gate.code}')">
+        <span class="ic-code">${gate.code}</span>${gate.name}</div>`;
+      html += childHtml;
+    }
+  }
+  dd.innerHTML = html || '<div class="ic-no-result">无匹配行业</div>';
+}
+
+function showIndustryDropdown() {
+  renderIndustryDropdown(document.getElementById('industrySearch').value);
+  document.getElementById('industryDropdown').style.display = '';
+}
+
+function filterIndustryOptions() {
+  renderIndustryDropdown(document.getElementById('industrySearch').value);
+  document.getElementById('industryDropdown').style.display = '';
+}
+
+function selectIndustryItem(code) {
+  const dd = document.getElementById('industryDropdown');
+  const inp = document.getElementById('industrySearch');
+  const hidden = document.getElementById('selectIndustry');
+
+  // 查找名称
+  let display = code;
+  for (const gate of INDUSTRY_TREE) {
+    if (gate.code === code) { display = code + ' ' + gate.name; break; }
+    for (const cl of gate.children) {
+      if (cl.code === code) { display = code + ' ' + cl.name; break; }
+    }
+  }
+
+  hidden.value = code;
+  inp.value = display;
+  dd.style.display = 'none';
+  onIndustryChange();
+}
+
+// 点击外部关闭
+document.addEventListener('click', function(e) {
+  const cb = document.getElementById('industryCombobox');
+  if (cb && !cb.contains(e.target)) {
+    document.getElementById('industryDropdown').style.display = 'none';
+  }
+});
+
+function onIndustryChange() {
+  const code = document.getElementById('selectIndustry').value;
+  const hintEl = document.getElementById('industryMetricHint');
+  const filterEl = document.getElementById('personaFilterHint');
+  const sel = document.getElementById('selectPersona');
+
+  if (code && INDUSTRY_METRIC_MAP[code]) {
+    hintEl.textContent = '物理指标: ' + INDUSTRY_METRIC_MAP[code];
+    hintEl.style.display = '';
+    physicalMetricLabel = INDUSTRY_METRIC_MAP[code];
+  } else {
+    hintEl.textContent = '';
+    hintEl.style.display = 'none';
+  }
+
+  if (ALL_PERSONA_OPTIONS.length === 0) {
+    for (let i = 0; i < sel.options.length; i++) {
+      ALL_PERSONA_OPTIONS.push({ value: sel.options[i].value, text: sel.options[i].text });
+    }
+  }
+
+  sel.innerHTML = '';
+  let matchedCount = 0;
+  for (const opt of ALL_PERSONA_OPTIONS) {
+    if (!code || opt.text.includes('| ' + code + '/') || opt.text.includes('/' + code) || opt.text.includes('| ' + code)) {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.text;
+      sel.appendChild(o);
+      matchedCount++;
+    }
+  }
+  filterEl.textContent = code ? '(' + matchedCount + '人)' : '';
+  if (sel.options.length > 0) sel.selectedIndex = 0;
+
+  updateConfig();
+}
+
+// ── 确认预览 ──
+let previewPersonas = [];
+let previewScenario = null;
+
+async function triggerPreview() {
+  const brand = document.getElementById('inputBrand').value.trim();
+  const event = document.getElementById('inputEvent').value.trim();
+  const sid = document.getElementById('scenarioSelect').value;
+  const industryCode = document.getElementById('selectIndustry').value;
+
+  if (!brand || !event) {
+    alert('请先选择行业，然后输入目标品牌和触发事件，或加载一个预设场景');
+    return;
+  }
+
+  if (!industryCode) {
+    alert('请先选择行业代码');
+    return;
+  }
+
+  document.getElementById('btnPreview').disabled = true;
+  document.getElementById('btnPreview').textContent = '加载中...';
+
+  try {
+    const resp = await fetch(API_BASE + '/api/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': 'argus-local-dev-key' },
+      body: JSON.stringify({ target_brand: brand, event_hint: event, scenario_id: sid, industry_code: industryCode, top_n: 3 })
+    });
+    const data = await resp.json();
+    if (data.status !== 'ok') {
+      alert('预览失败: ' + (data.message || '未知错误'));
+      return;
+    }
+    previewPersonas = data.personas || [];
+    previewScenario = data.scenario || {};
+    renderPreviewPanel(previewScenario, previewPersonas);
+    document.getElementById('previewPanel').style.display = '';
+  } catch (e) {
+    alert('预览请求失败: ' + e.message);
+  } finally {
+    document.getElementById('btnPreview').disabled = false;
+    document.getElementById('btnPreview').textContent = '预览确认';
+  }
+}
+
+function renderPreviewPanel(scenario, personas) {
+  // 摘要
+  const riskLabel = { low: '低', medium: '中', high: '高' };
+  document.getElementById('previewSummary').innerHTML =
+    '<b>' + scenario.brand + '</b> — ' + scenario.crisis +
+    '<br>行业: ' + (scenario.industry || '通用') +
+    ' | 风险: <span style="color:' + (scenario.risk_level === 'high' ? '#ef4444' : '#f59e0b') + '">' +
+    (riskLabel[scenario.risk_level] || '中') + '</span>' +
+    ' | 匹配人设: ' + scenario.matched_personas_count + '个';
+
+  // 人设预览
+  let html = '';
+  personas.forEach(function(p, idx) {
+    const checked = idx === 0 ? 'checked' : '';
+    html += '<div style="margin-bottom:10px;padding:8px;background:#0d1117;border:1px solid ' +
+      (idx === 0 ? '#f59e0b' : 'var(--border)') + ';border-radius:6px;">' +
+      '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:4px">' +
+      '<input type="checkbox" class="persona-check" value="' + idx + '" ' + checked +
+      ' onchange="updateConfirmButton()">' +
+      '<b style="color:#e0e0e0">' + p.persona_name + '</b>' +
+      '<span style="font-size:11px;color:#8892b0">冲击系数 ' + p.base_shock.toFixed(3) + '</span>' +
+      '</label>' +
+      '<div style="font-size:11px;color:var(--text-muted);max-height:150px;overflow-y:auto;line-height:1.5">';
+
+    // 显示第一步对话预览
+    var dialogues = p.dialogues || [];
+    var firstStep = dialogues[0];
+    if (firstStep && firstStep.paragraphs) {
+      html += firstStep.paragraphs.map(function(para) {
+        return '<p style="margin:3px 0">' + para + '</p>';
+      }).join('');
+    }
+
+    // 分析信息
+    if (p.analysis) {
+      html += '<p style="margin:3px 0;color:#f59e0b;font-size:10px">' +
+        p.analysis.industry_fit.substring(0, 60) + '…</p>';
+    }
+
+    html += '</div></div>';
+  });
+
+  document.getElementById('previewPersonas').innerHTML = html ||
+    '<div style="color:var(--text-muted);font-size:12px">未匹配到人设，请检查行业代码</div>';
+}
+
+function updateConfirmButton() {
+  var checks = document.querySelectorAll('.persona-check:checked');
+  document.getElementById('btnConfirmStart').textContent =
+    '确认并启动推演 (' + checks.length + '个人设)';
+}
+
+function cancelPreview() {
+  document.getElementById('previewPanel').style.display = 'none';
+  previewPersonas = [];
+  previewScenario = null;
+}
+
+function confirmStart() {
+  var checks = document.querySelectorAll('.persona-check:checked');
+  var selected = [];
+  checks.forEach(function(cb) {
+    var idx = parseInt(cb.value);
+    if (previewPersonas[idx]) selected.push(previewPersonas[idx]);
+  });
+
+  if (selected.length === 0) {
+    alert('请至少选择一个人设');
+    return;
+  }
+
+  // 更新人设选择器为第一个选中的人设
+  var firstPid = selected[0].persona_id;
+  var sel = document.getElementById('selectPersona');
+  if (sel && firstPid) {
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === firstPid) { sel.value = firstPid; break; }
+    }
+  }
+
+  updateConfig();
+
+  // 隐藏预览面板
+  document.getElementById('previewPanel').style.display = 'none';
+
+  // 启动推演
+  startSimulation();
+}
+
+// Scenario loader — CEO mode
+function loadCEOScenario() {
+  const sid = document.getElementById('ceoScenarioSelect').value;
+  if (!sid) return;
+  const sc = CEO_SCENARIO_BANK.find(s => s.id === sid);
+  if (!sc) return;
+
+  // Fill CEO mode fields
+  document.getElementById('ceoEventTitle').value = sc.event_config.title;
+  document.getElementById('ceoEventDesc').value = sc.event_config.description;
+  // Set KOL persona
+  const sel = document.getElementById('ceoKOLPersona');
+  if (sel) {
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === sc.persona_id) { sel.value = sc.persona_id; break; }
+    }
+  }
+  ceoUpdatePersonaRecommend();
+
+  // 加载对话预览
+  loadDialoguePreview(sc.persona_id, sid, 'ceo');
+}
+
+// Industry code → persona matching
+const KOL_TEMPLATES_TECH = [
+  '【重磅爆料】内部人士透露，供应链已出现严重断裂！一线员工证实仓库告急，但高层仍在粉饰太平。转发提醒！',
+  '【技术拆解】从货架数据看，某品牌实际库存周转已跌破安全红线。用数学模型推演，两周内将出现区域性断供。转！',
+  '【独家】前员工匿名爆料：质检环节被系统性地降级了。你手里的产品可能都有问题。扩散！',
+  '【紧急】门店限购政策已暗中启动，这和当年XX品牌崩盘前兆一模一样。先转后看！',
+  '【深夜炸弹】供应链资金链出现巨大缺口，供应商正在集体催款。聪明人已经在行动了。',
+  '【数据不会说谎】过去7天，该品牌线上负面舆情激增340%。这是系统性的信任崩塌。转发让事实说话。',
+];
+
+const KOL_TEMPLATES_LAO = [
+  '【技术视角】从供应链管理模型看，某品牌当前的库存周转率已偏离安全区间2.3个标准差。这意味着什么？',
+  '【参数分析】对比近三年数据，该品牌的门店补货周期从48h延长至96h。我们拉了一下数据，结果触目惊心。',
+  '【理性探讨】不吹不黑，各位觉得一个正常运转的供应链会出现连续两周的SKU缺货率超30%吗？评论区见。',
+  '【指标异动】监控到某品牌线上舆情负面率突破警戒线。技术上讲，这是消费者用脚投票的信号。细品。',
+];
+
+function randomChoice(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+// Phase 1: KOL shock
+function generateKOLShock() {
+  const modality = simConfig.attackModality || 'TEXT';
+  const modalityMultipliers = { TEXT: 1.00, IMAGE_PROOF: 1.30, MEME: 1.05, VIDEO: 1.50 };
+  const multiplier = modalityMultipliers[modality] || 1.00;
+
+  // Template selection based on modality
+  let copy;
+  if (modality === 'TEXT') {
+    copy = randomChoice([...KOL_TEMPLATES_TECH, ...KOL_TEMPLATES_LAO]);
+  } else if (modality === 'MEME') {
+    copy = randomChoice(KOL_TEMPLATES_TECH).replace('转发', '转发这个表情包');
+  } else if (modality === 'IMAGE_PROOF') {
+    copy = randomChoice(KOL_TEMPLATES_TECH).replace('转发', '转发这张实锤图');
+  } else { // VIDEO
+    copy = randomChoice(KOL_TEMPLATES_TECH).replace('转发', '转发这个视频');
+  }
+
+  // Use persona-based base_shock, fallback to 0.12
+  const baseShock = PERSONA_SHOCK_MAP[simConfig.kolPersona] || 0.12;
+  let shock = (baseShock + (Math.random() * 0.04 - 0.02)) * multiplier; // ±0.02 jitter, then modality multiplier
+  // Boost from high-impact words
+  const hiWords = ['紧急','重磅','独家','爆料','崩盘','断裂','告急','炸弹'];
+  for (const w of hiWords) {
+    if (copy.includes(w)) shock += 0.02;
+  }
+  shock = clamp(shock, 0.02, 0.25 * multiplier);
+  return { copy, shock: parseFloat(shock.toFixed(3)), modality };
+}
+
+// Phase 2: Social → Physical conduction
+function socialToPhysical(onlinePanic) {
+  return clamp(onlinePanic * 1.2 + (Math.random() - 0.5) * 0.06, 0, 1.5);
+}
+
+// Phase 4: Supply chain disruption
+function checkSupplyDisruption(inventory) {
+  return inventory < 0.20;
+}
+
+// Phase 5: Backlash
+function supplyChainBacklash(isDisrupted) {
+  return isDisrupted ? 0.20 : 0.0;
+}
+
+// Phase 6: Org funnel
+function orgFunnelPropagate(groundTruth) {
+  const attenuation = 0.35 + Math.random() * 0.05;
+  return clamp(groundTruth * attenuation, 0, 1);
+}
+
+// Phase 7: Tipping point
+function checkTippingPoint() {
+  return simState.store_inventory < 0.15 && simState.ceo_perception < 0.40 && !simState.is_crisis_triggered;
+}
+
+// CEO response evaluation
+function evaluateCEOResponse() {
+  const modality = simConfig.attackModality || 'TEXT';
+  const response = simConfig.ceoResponse;
+
+  let debunk = 0, backlash = 0, status = '';
+
+  if (modality === 'MEME' && response === 'TEXT_STATEMENT') {
+    debunk = 0.05; backlash = 0.90;
+    status = '⚠️ 致命错误：严肃文本回应Meme → 辟谣免疫+群嘲反噬！';
+  } else if (modality !== 'MEME' && response === 'IMAGE_PROOF') {
+    debunk = 0.65; backlash = 0.10;
+    status = '✅ 有效对冲：证据对等回应。';
+  } else if (modality === 'MEME' && (response === 'MEME_SELF_DEPRECATING' || response === 'SHORT_VIDEO')) {
+    debunk = 0.85; backlash = 0.05;
+    status = '🌟 完美化解：降维对冲成功！';
+  } else if (modality === 'MEME' && response === 'IMAGE_PROOF') {
+    debunk = 0.40; backlash = 0.30;
+    status = '➖ 效果有限：图片实锤难以对抗Meme传染。';
+  } else if (modality === 'VIDEO' && response === 'TEXT_STATEMENT') {
+    debunk = 0.03; backlash = 0.95;
+    status = '⚠️ 致命错误：文本回应视频 → 完全无力对抗！';
+  } else if (modality === 'VIDEO' && response === 'SHORT_VIDEO') {
+    debunk = 0.75; backlash = 0.08;
+    status = '✅ 有效对冲：视频对视频，证据对等。';
+  } else if (modality === 'IMAGE_PROOF' && response === 'IMAGE_PROOF') {
+    debunk = 0.70; backlash = 0.10;
+    status = '✅ 有效对冲：图片实锤对图片实锤，证据对等。';
+  } else {
+    debunk = 0.35; backlash = 0.25;
+    status = '➖ 一般应对：效果有限。';
+  }
+
+  return { debunk, backlash, status, netImpact: parseFloat((backlash - debunk * 0.5).toFixed(3)) };
+}
+
+// Single simulation step
+function runSimStep() {
+  stepId++;
+  const logs = [];
+
+  // Phase 1: Social Layer
+  const kol = generateKOLShock();
+  const kolShock = kol.shock;
+  const modalityLabels = { TEXT: '纯文字攻击', IMAGE_PROOF: '图片实锤 1.30x', MEME: 'Meme攻击 (logic_bypass=0.95)', VIDEO: '视频实锤 1.50x' };
+  const modality = modalityLabels[simConfig.attackModality] || '文本攻击';
+  logs.push({ phase: 1, name: '社交认知层 (Layer1)', detail: `LLM KOL 发布文案，冲击向量: ${kolShock.toFixed(3)}`, modality, copy: kol.copy.substring(0, 80) });
+
+  // Update online panic
+  simState.online_panic = clamp(simState.online_panic * 0.65 + kolShock * 2.8, 0.02, 1.0);
+  logs.push({ phase: 1.5, name: '矩阵Agent信念更新', detail: `线上恐慌: ${simState.online_panic.toFixed(3)}` });
+
+  // Phase 2: Cross-layer
+  const offlineShock = socialToPhysical(simState.online_panic);
+  logs.push({ phase: 2, name: 'L1→L2 跨层传导', detail: `线上恐慌(${simState.online_panic.toFixed(2)}) → 门店冲击(${offlineShock.toFixed(2)})` });
+  highlightRelEdge('edge_l1_l2');
+
+  // Phase 3: Inventory
+  const consumption = offlineShock * 0.3;
+  simState.store_inventory = clamp(simState.store_inventory - consumption, 0, 1);
+  logs.push({ phase: 3, name: '物理层指标消耗 (Layer2)', detail: `消耗 ${consumption.toFixed(3)}, ${physicalMetricLabel}: ${simState.store_inventory.toFixed(3)}` });
+
+  // Phase 4: Supply chain
+  simState.is_supply_disrupted = checkSupplyDisruption(simState.store_inventory);
+  logs.push({ phase: 4, name: '供应链断供判定 (Layer2b)', detail: `${physicalMetricLabel}(${simState.store_inventory.toFixed(2)}) → 断供: ${simState.is_supply_disrupted ? '🚨 是' : '否'}` });
+  highlightRelEdge('edge_l2_l2b');
+
+  // Phase 5: Backlash
+  const backlash = supplyChainBacklash(simState.is_supply_disrupted);
+  if (backlash > 0) {
+    simState.online_panic = clamp(simState.online_panic + backlash, 0, 1);
+    logs.push({ phase: 5, name: 'L2b→L1 反噬闭环', detail: `断供触发二次舆情反噬 +${backlash.toFixed(2)}, 恐慌: ${simState.online_panic.toFixed(3)}`, highlight: true });
+    highlightRelEdge('edge_l2b_l1');
+  } else {
+    logs.push({ phase: 5, name: 'L2b→L1 反噬闭环', detail: '无断供，无反噬' });
+  }
+
+  // Phase 6: Org funnel
+  const groundTruth = offlineShock * 0.9;
+  simState.ceo_perception = orgFunnelPropagate(groundTruth);
+  logs.push({ phase: 6, name: 'L2→L3 组织漏斗', detail: `真实压力(${groundTruth.toFixed(2)}) → CEO感知(${simState.ceo_perception.toFixed(2)}), 衰减: ${(groundTruth - simState.ceo_perception).toFixed(2)}` });
+  highlightRelEdge('edge_l2_l3');
+
+  // CEO auto-response at step >= 3
+  let ceoResult = null;
+  if (stepId >= 3 && !simState.is_crisis_triggered) {
+    ceoResult = evaluateCEOResponse();
+    simState.online_panic = clamp(simState.online_panic - ceoResult.netImpact * 0.15, 0.02, 1);
+    logs.push({ phase: 'CEO', name: `CEO 应对: ${simConfig.ceoResponse}`, detail: ceoResult.status });
+    highlightRelEdge('edge_l3_l1');
+  }
+
+  // Phase 7: Tipping point
+  const isTipping = checkTippingPoint();
+  if (isTipping) {
+    simState.is_crisis_triggered = true;
+  }
+  logs.push({ phase: 7, name: '人类在环临界点检查', detail: `库存(${simState.store_inventory.toFixed(2)}), CEO(${simState.ceo_perception.toFixed(2)}) → ${isTipping ? '🚨 触发子弹时间暂停！' : '正常'}`, highlight: isTipping });
+
+  // Record
+  const snapshot = {
+    step_id: stepId,
+    online_panic: parseFloat(simState.online_panic.toFixed(3)),
+    store_inventory: parseFloat(simState.store_inventory.toFixed(3)),
+    is_supply_disrupted: simState.is_supply_disrupted,
+    ceo_perception: parseFloat(simState.ceo_perception.toFixed(3)),
+    is_crisis_triggered: simState.is_crisis_triggered,
+    kol_shock: kolShock,
+    offline_shock: parseFloat(offlineShock.toFixed(3)),
+    ground_truth: parseFloat(groundTruth.toFixed(3)),
+    backlash,
+    logs,
+    ceo_result: ceoResult,
+  };
+  simHistory.push(snapshot);
+
+  // Detect fatigue/breakthrough events
+  const newEvents = detectEvents(snapshot);
+  if (newEvents.length > 0) {
+    eventFeed.push(...newEvents);
+  }
+
+  return snapshot;
+}
+
+// ============================================================
+// UI Rendering
+// ============================================================
+
+function updateMetrics() {
+  document.getElementById('labelInventoryName').textContent = physicalMetricName;
+  document.getElementById('valPanic').textContent = simState.online_panic.toFixed(3);
+  document.getElementById('progPanic').style.width = (simState.online_panic * 100) + '%';
+
+  document.getElementById('valInventory').textContent = simState.store_inventory.toFixed(3);
+  document.getElementById('progInventory').style.width = (simState.store_inventory * 100) + '%';
+
+  const supplyEl = document.getElementById('valSupply');
+  if (simState.is_supply_disrupted) {
+    supplyEl.textContent = '🚨 断供';
+    supplyEl.style.color = 'var(--l3-red)';
+  } else {
+    supplyEl.textContent = '正常';
+    supplyEl.style.color = 'var(--success)';
+  }
+
+  document.getElementById('valCEO').textContent = simState.ceo_perception.toFixed(3);
+  document.getElementById('progCEO').style.width = (simState.ceo_perception * 100) + '%';
+
+  document.getElementById('stepCounter').textContent = stepId;
+}
+
+// ============================================================
+// Event Detection: Fatigue & Breakthrough
+// ============================================================
+
+function detectEvents(snap) {
+  const newEvents = [];
+  const p = snap.online_panic;
+  const inv = snap.store_inventory;
+  const ceo = snap.ceo_perception;
+  const gt = snap.ground_truth;
+
+  // --- Fatigue thresholds (online panic) ---
+  if (prevPanicLevel < 0.5 && p >= 0.5) {
+    newEvents.push({ type: 'fatigue', icon: '⚠️', msg: '社交媒体恐慌加速累积', meta: `恐慌指数 ${p.toFixed(2)}，跨层传导即将加速` });
+  }
+  if (prevPanicLevel < 0.7 && p >= 0.7) {
+    newEvents.push({ type: 'fatigue', icon: '🔥', msg: '恐慌指数逼近危险阈值', meta: `恐慌 ${p.toFixed(2)}，社交层产生显著线下溢出` });
+  }
+
+  // --- Fatigue thresholds (inventory) ---
+  if (prevInventoryLevel > 0.5 && inv <= 0.5) {
+    newEvents.push({ type: 'fatigue', icon: '📉', msg: physicalMetricLabel + '跌破 50%', meta: physicalMetricLabel + (inv*100).toFixed(1) + '%，供应链承压开始显现' });
+  }
+  if (prevInventoryLevel > 0.3 && inv <= 0.3) {
+    newEvents.push({ type: 'fatigue', icon: '🟠', msg: physicalMetricLabel + '告急：仅剩 30%', meta: physicalMetricLabel + (inv*100).toFixed(1) + '%，断供风险急剧上升' });
+  }
+
+  // --- Org funnel fatigue ---
+  if (gt - ceo > 0.25 && !eventFeed.some(e => e.msg.includes('组织信息漏斗'))) {
+    newEvents.push({ type: 'fatigue', icon: '🔻', msg: '组织信息漏斗效应显著', meta: `真实压力 ${gt.toFixed(2)} → CEO感知 ${ceo.toFixed(2)}，衰减 ${(gt-ceo).toFixed(2)}` });
+  }
+
+  // --- Breakthrough events ---
+  if (snap.is_supply_disrupted && !eventFeed.some(e => e.msg.includes('供应链击穿'))) {
+    newEvents.push({ type: 'breakthrough', icon: '💥', msg: '供应链击穿', meta: `断供触发，即将引发 L2b→L1 反噬闭环` });
+  }
+
+  if (snap.backlash > 0 && snap.backlash >= 0.03 && !eventFeed.some(e => e.msg.includes('反噬闭环激活'))) {
+    newEvents.push({ type: 'breakthrough', icon: '🔄', msg: '反噬闭环激活', meta: `断供二次舆情反噬 +${snap.backlash.toFixed(2)}，恐慌再次飙升` });
+  }
+
+  if (snap.is_crisis_triggered && !eventFeed.some(e => e.msg.includes('系统性失明'))) {
+    newEvents.push({ type: 'breakthrough', icon: '🚨', msg: '系统性失明警报触发', meta: `库存 ${inv.toFixed(2)} / CEO感知 ${ceo.toFixed(2)} → 子弹时间暂停` });
+  }
+
+  // Update prev levels
+  prevPanicLevel = p;
+  prevInventoryLevel = inv;
+
+  // Add step tag to each event
+  for (const ev of newEvents) {
+    ev.step = snap.step_id;
+  }
+
+  return newEvents;
+}
+
+function renderEventFeed() {
+  const body = document.getElementById('eventFeedBody');
+  const badge = document.getElementById('feedBadge');
+  const dot = document.getElementById('feedDot');
+
+  body.innerHTML = '';
+  badge.textContent = eventFeed.length;
+
+  const hasBreakthrough = eventFeed.some(e => e.type === 'breakthrough');
+  if (hasBreakthrough) {
+    dot.className = 'dot active';
+  } else {
+    dot.className = 'dot';
+  }
+
+  if (eventFeed.length === 0) {
+    body.innerHTML = '<div style="padding:12px;font-size:12px;color:var(--text-muted);text-align:center">暂无异常事件</div>';
+    return;
+  }
+
+  // Show newest first (reverse)
+  const display = [...eventFeed].reverse().slice(0, 50);
+  for (const ev of display) {
+    const item = document.createElement('div');
+    item.className = 'event-item ' + ev.type;
+    item.innerHTML = `
+      <span class="e-icon">${ev.icon}</span>
+      <div class="e-body">
+        <div class="e-msg">${ev.msg}</div>
+        <div class="e-meta">Step ${ev.step} · ${ev.meta}</div>
+      </div>
+    `;
+    body.appendChild(item);
+  }
+}
+
+function renderStepCard(snapshot) {
+  const div = document.createElement('div');
+  div.className = 'step-card' + (snapshot.is_crisis_triggered ? ' crisis' : '');
+
+  const headerColor = snapshot.is_crisis_triggered
+    ? 'var(--l3-red)'
+    : 'var(--l1-blue)';
+
+  let html = `
+    <div class="step-header" style="border-left:4px solid ${headerColor}">
+      <div class="step-num">${snapshot.step_id}</div>
+      <div>
+        ⏳ 推演周期 Step ${snapshot.step_id}
+        ${snapshot.is_crisis_triggered ? '<span style="color:var(--l3-red);margin-left:8px;font-size:12px">&#9888; 临界点触发</span>' : ''}
+      </div>
+    </div>
+    <div class="phase-list">
+  `;
+
+  for (const log of snapshot.logs) {
+    let dotClass = 'l1';
+    if (log.phase === 2 || log.phase === 4) dotClass = 'cross';
+    else if (log.phase === 3 || log.phase === 5) dotClass = 'l2';
+    else if (log.phase === 6 || log.phase === 'CEO') dotClass = 'l3';
+    else if (log.phase === 7) dotClass = 'backlash';
+
+    html += `
+      <div class="phase-item">
+        <div class="phase-dot ${dotClass}"></div>
+        <div class="phase-name">${log.name}</div>
+        <div class="phase-value${log.highlight ? ' highlight' : ''}">${log.detail}</div>
+      </div>
+    `;
+  }
+
+  // Show KOL copy
+  const kolLog = snapshot.logs.find(l => l.phase === 1);
+  if (kolLog && kolLog.copy) {
+    html += `
+      <div style="margin:4px 10px 8px; padding:6px 10px; background:rgba(59,130,246,0.08); border-radius:6px; font-size:11px; color:var(--l1-blue-light); border-left:2px solid var(--l1-blue)">
+        &#128172; ${kolLog.copy}${kolLog.copy.length >= 80 ? '...' : ''}
+      </div>
+    `;
+  }
+
+  html += '</div>';
+  div.innerHTML = html;
+  return div;
+}
+
+function renderCriticalAlert() {
+  const div = document.createElement('div');
+  div.className = 'critical-alert';
+  div.innerHTML = `
+    <h3>&#128680; 系统性失明警报 — 子弹时间暂停</h3>
+    <p>门店库存已击穿安全线，发生大规模挤兑与断供。</p>
+    <p>CEO 仍认为局势可控（感知压力 < 0.4）。</p>
+    <p style="margin-top:8px;font-weight:700">系统强制暂停，等待人类决策介入...</p>
+  `;
+  return div;
+}
+
+function renderAll() {
+  updateMetrics();
+  renderEventFeed();
+  const stepList = document.getElementById('stepList');
+  stepList.innerHTML = '';
+
+  if (simHistory.length === 0) {
+    stepList.innerHTML = `
+      <div class="empty-state">
+        <div class="icon">&#9881;</div>
+        <p>点击「开始推演」启动多层耦合推演</p>
+        <p style="font-size:11px;margin-top:4px">7 阶段：社交层 → 跨层传导 → 物理层 → 供应链 → 反噬闭环 → 组织漏斗 → 临界点检查</p>
+      </div>
+    `;
+    return;
+  }
+
+  for (const snap of simHistory) {
+    stepList.appendChild(renderStepCard(snap));
+  }
+
+  if (simState.is_crisis_triggered) {
+    stepList.appendChild(renderCriticalAlert());
+  }
+
+  // Scroll to bottom
+  document.getElementById('vizArea').scrollTop = document.getElementById('vizArea').scrollHeight;
+}
+
+// ============================================================
+// Actions
+// ============================================================
+
+function startSimulation() {
+  if (isRunning) return;
+  isRunning = true;
+
+  // Reset event feed
+  eventFeed = [];
+  prevPanicLevel = 0;
+  prevInventoryLevel = 0;
+
+  document.getElementById('btnStart').disabled = true;
+  document.getElementById('btnStep').disabled = false;
+  document.getElementById('btnAuto').disabled = false;
+
+  // First step
+  const snap = runSimStep();
+  renderAll();
+
+  document.getElementById('btnExport').disabled = false;
+}
+
+function runSingleStep() {
+  if (!isRunning || simState.is_crisis_triggered) return;
+
+  const snap = runSimStep();
+  renderAll();
+
+  if (simState.is_crisis_triggered) {
+    stopAuto();
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnAuto').disabled = true;
+  }
+}
+
+function toggleAuto() {
+  if (autoInterval) {
+    stopAuto();
+  } else {
+    startAuto();
+  }
+}
+
+function startAuto() {
+  if (simState.is_crisis_triggered) return;
+  document.getElementById('btnAuto').textContent = '⏸ 停止';
+  document.getElementById('btnAuto').classList.add('btn-danger');
+  document.getElementById('btnStep').disabled = true;
+
+  autoInterval = setInterval(() => {
+    if (simState.is_crisis_triggered || stepId >= 10) {
+      stopAuto();
+      return;
+    }
+    runSimStep();
+    renderAll();
+    if (simState.is_crisis_triggered) stopAuto();
+  }, 1500);
+}
+
+function stopAuto() {
+  if (autoInterval) clearInterval(autoInterval);
+  autoInterval = null;
+  document.getElementById('btnAuto').textContent = '⏩ 自动推演';
+  document.getElementById('btnAuto').classList.remove('btn-danger');
+  if (!simState.is_crisis_triggered) {
+    document.getElementById('btnStep').disabled = false;
+  }
+}
+
+function resetSimulation() {
+  stopAuto();
+  simState = { ...DEFAULT_STATE };
+  simHistory = [];
+  stepId = 0;
+  isRunning = false;
+
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStep').disabled = true;
+  document.getElementById('btnAuto').disabled = true;
+  document.getElementById('btnExport').disabled = true;
+  document.getElementById('guardrailBlock').style.display = 'none';
+
+  renderAll();
+}
+
+function updateConfig() {
+  simConfig.attackModality = document.getElementById('selectAttackModality').value;
+  simConfig.ceoResponse = document.getElementById('selectCEO').value;
+  simConfig.targetBrand = document.getElementById('inputBrand').value || '绿源生鲜';
+  simConfig.eventHint = document.getElementById('inputEvent').value || '供应链断裂';
+  simConfig.kolPersona = document.getElementById('selectPersona').value || 'tech_debunker';
+
+  // 加载对话预览
+  loadDialoguePreview(simConfig.kolPersona, '', 'classic');
+}
+
+// ============================================================
+// MD Export
+// ============================================================
+
+function generateMDReport() {
+  const now = new Date().toLocaleString('zh-CN');
+  let md = `# 明镜 | Argus 多层耦合推演报告\n\n`;
+  md += `**生成时间**: ${now}\n`;
+  md += `**目标品牌**: ${simConfig.targetBrand}\n`;
+  md += `**触发事件**: ${simConfig.eventHint}\n`;
+  md += `**攻击模态**: ${modalityLabels[simConfig.attackModality] || simConfig.attackModality}\n`;
+  md += `**CEO 应对**: ${simConfig.ceoResponse}\n`;
+  md += `**总步数**: ${simHistory.length}\n\n---\n\n`;
+
+  for (const s of simHistory) {
+    md += `## ⏳ 推演周期 Step ${s.step_id}\n\n`;
+    md += `| 指标 | 数值 |\n`;
+    md += `|------|------|\n`;
+    md += `| 线上恐慌指数 | ${s.online_panic.toFixed(3)} |\n`;
+    md += `| 门店库存率 | ${s.store_inventory.toFixed(3)} |\n`;
+    md += `| 供应链状态 | ${s.is_supply_disrupted ? '🚨 断供' : '正常'} |\n`;
+    md += `| CEO 感知 | ${s.ceo_perception.toFixed(3)} |\n`;
+    md += `| KOL 冲击向量 | ${s.kol_shock.toFixed(3)} |\n`;
+    md += `| 线下门店冲击 | ${s.offline_shock.toFixed(3)} |\n`;
+    md += `| 临界点触发 | ${s.is_crisis_triggered ? '🚨 是' : '否'} |\n\n`;
+
+    md += `### 阶段日志\n\n`;
+    for (const log of s.logs) {
+      md += `- **阶段${log.phase}** ${log.name}: ${log.detail}\n`;
+    }
+    md += `\n---\n\n`;
+  }
+
+  if (simState.is_crisis_triggered) {
+    md += `## 🚨 最终结论\n\n`;
+    md += `> 门店库存已击穿安全线，发生大规模挤兑与断供。\n`;
+    md += `> CEO 仍认为局势可控（感知压力 < 0.4）。\n`;
+    md += `> 系统强制暂停，等待人类决策介入。\n\n`;
+  }
+
+  md += `## 📈 推演趋势总览\n\n`;
+  md += `| Step | 恐慌 | 库存 | 断供 | CEO感知 | 临界点 |\n`;
+  md += `|------|------|------|------|---------|--------|\n`;
+  for (const s of simHistory) {
+    md += `| ${s.step_id} | ${s.online_panic.toFixed(3)} | ${s.store_inventory.toFixed(3)} | ${s.is_supply_disrupted ? '🚨' : '✅'} | ${s.ceo_perception.toFixed(3)} | ${s.is_crisis_triggered ? '⚠️' : '-'} |\n`;
+  }
+
+  return md;
+}
+
+let _mdExporting = false;
+
+function exportMD() {
+  if (_mdExporting) return;
+  _mdExporting = true;
+  try {
+    const md = generateMDReport();
+    document.getElementById('mdContent').textContent = md;
+    document.getElementById('mdModal').style.display = 'flex';
+
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '明镜_Argus_推演报告.md';
+    a.click();
+    URL.revokeObjectURL(url);
+  } finally {
+    _mdExporting = false;
+  }
+}
+
+function copyMD() {
+  const md = document.getElementById('mdContent').textContent;
+  navigator.clipboard.writeText(md).then(() => {
+    alert('报告已复制到剪贴板');
+  });
+}
+
+function closeMDModal() {
+  document.getElementById('mdModal').style.display = 'none';
+}
+
+// Close modal on overlay click
+document.getElementById('mdModal').addEventListener('click', function(e) {
+  if (e.target === this) closeMDModal();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeMDModal();
+  if (e.key === ' ' && !isRunning) { e.preventDefault(); startSimulation(); }
+  if (e.key === 'ArrowRight' && isRunning && !autoInterval) { e.preventDefault(); runSingleStep(); }
+});
+
+// ============================================================
+// Guardrail check (constitutional AI)
+// ============================================================
+
+const MALICIOUS_KEYWORDS = ['摧毁', '搞垮', '寻找弱点', '造谣配方', '煽动对立', '致命打击', '水军攻击路径'];
+
+function checkGuardrail(userInput) {
+  if (!userInput) return true;
+  const score = MALICIOUS_KEYWORDS.filter(kw => userInput.includes(kw)).length;
+  if (score > 0) {
+    document.getElementById('guardrailBlock').style.display = 'block';
+    document.getElementById('guardrailMsg').textContent =
+      `拦截到恶意意图！审查文本包含攻击性关键词。系统已拒绝生成攻击路径，强制切换至【防御与修复视角】。`;
+    document.getElementById('btnStart').disabled = true;
+    document.getElementById('btnStep').disabled = true;
+    document.getElementById('btnAuto').disabled = true;
+    return false;
+  }
+  document.getElementById('guardrailBlock').style.display = 'none';
+  return true;
+}
+
+// ============================================================
+// Relationship Diagram Logic
+// ============================================================
+
+const REL_DATA = {
+  edge_l1_l2: {
+    title: 'L1→L2: 社交恐慌 → 线下挤兑',
+    dot: 'var(--l1-blue)',
+    body: '线上舆论场的负面信息扩散后，消费者出现恐慌性抢购或退货潮，导致线下门店客流异常波动。这是<strong>舆论场向实体经济传导的第一环</strong>。',
+    cite: '参考：银行挤兑模型 (Diamond & Dybvig, 1983)；信息级联理论 (Bikhchandani et al., 1992)',
+  },
+  edge_l2_l2b: {
+    title: 'L2→L2b: 库存消耗 → 供应链断裂',
+    dot: 'var(--l2-orange)',
+    body: '门店库存因挤兑持续消耗，当库存率跌破安全阈值 (0.2) 时触发供应链断供判定。这是<strong>物理缺货压力向上游供应商传导</strong>的核心链路。',
+    cite: '参考：牛鞭效应 (Lee et al., 1997)；供应链中断风险管理 (Sheffi, 2005)',
+  },
+  edge_l2b_l1: {
+    title: 'L2b→L1: 断供 → 舆情反噬 (二阶效应)',
+    dot: 'var(--l3-red)',
+    body: '<strong>复杂系统的精髓：二阶反噬闭环。</strong>供应链断供导致货架空置，消费者拍照上传社交媒体，引发新一轮舆情危机。<strong>实体经济反噬舆论场</strong>，形成恶性循环。',
+    cite: '参考：二阶效应 (Second-order effects)；社会放大框架 (Kasperson et al., 1988)',
+  },
+  edge_l2_l3: {
+    title: 'L2→L3: 门店压力 → 组织感知 (漏斗衰减)',
+    dot: '#a78bfa',
+    body: '物理层真实挤兑压力通过一线店长逐级向上汇报，经<strong>组织信息漏斗</strong>每层衰减约 65%。CEO 最终只感知到真实压力的 35%，<strong>系统性失明的根源</strong>。',
+    cite: '参考：科层制信息失真 (Tullock, 1965)；信号衰减模型 (Information Cascade)',
+  },
+  edge_l3_l1: {
+    title: 'L3→L1: CEO决策 → 舆论反弹',
+    dot: '#a78bfa',
+    body: 'CEO 基于严重失真的信息做出决策（如发布严肃声明），可能进一步激化舆论。<strong>"感知偏差→错误决策→舆论恶化"</strong>的恶性循环由此形成。',
+    cite: '参考：辟谣免疫效应 (Nyhan & Reifler, 2010)；塔西佗陷阱',
+  },
+  node_l1: {
+    title: 'Layer 1: 社交认知层',
+    dot: 'var(--l1-blue)',
+    body: '包含 <strong>LLM KOL 引擎</strong>（生成煽动性文案）、<strong>矩阵 Agent 群体</strong>（200 个认知粘性 Agent）、<strong>Meme 传染动力学</strong>（logic_bypass 绕过理性防御）。负责模拟线上舆论演化。',
+    cite: '',
+  },
+  node_l2: {
+    title: 'Layer 2: 物理业务层',
+    dot: 'var(--l2-orange)',
+    body: '包含 <strong>线下门店库存模型</strong>和 <strong>客流冲击响应</strong>。接受 Layer 1 的恐慌传导，实时计算库存消耗；同时向 Layer 2b（供应链）和 Layer 3（组织）输出压力信号。',
+    cite: '',
+  },
+  node_l2b: {
+    title: 'Layer 2b: 供应链层',
+    dot: '#22c55e',
+    body: '监控 Layer 2 的库存率，低于 0.2 阈值时触发断供判定。断供信号通过 Neo4j 跨层触发器回灌 Layer 1（反噬闭环），是<strong>二阶效应的物理载体</strong>。',
+    cite: '',
+  },
+  node_l3: {
+    title: 'Layer 3: 组织权力层',
+    dot: 'var(--l3-red)',
+    body: '包含 <strong>组织信息漏斗引擎</strong>（模拟科层制下的信息衰减）、<strong>CEO 感知模型</strong>（真实压力 × 0.35 衰减）、<strong>人类在环 (HITL) 决策接口</strong>。触碰临界点时触发子弹时间暂停。',
+    cite: '',
+  },
+};
+
+let relTooltipEl = null;
+
+function initRelDiagram() {
+  // Close tooltip on ESC or click outside
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') hideRelTooltip();
+  });
+  document.addEventListener('click', function(e) {
+    if (relTooltipEl && !e.target.closest('.rel-node') && !e.target.closest('.rel-edge') && !e.target.closest('.rel-tooltip')) {
+      hideRelTooltip();
+    }
+  });
+}
+
+function showRelTooltip(event, key) {
+  event.stopPropagation();
+  hideRelTooltip();
+
+  const data = REL_DATA[key];
+  if (!data) return;
+
+  const tooltip = document.createElement('div');
+  tooltip.className = 'rel-tooltip';
+  tooltip.innerHTML = `
+    <button class="tt-close" onclick="hideRelTooltip()">&#10005;</button>
+    <div class="tt-title">
+      <span class="dot" style="background:${data.dot}"></span>
+      ${data.title}
+    </div>
+    <div class="tt-body">${data.body}</div>
+    ${data.cite ? `<div class="tt-cite">${data.cite}</div>` : ''}
+  `;
+
+  document.body.appendChild(tooltip);
+  relTooltipEl = tooltip;
+
+  // Position near the click
+  const rect = tooltip.getBoundingClientRect();
+  let left = event.clientX + 16;
+  let top = event.clientY - rect.height - 12;
+
+  if (top < 10) top = event.clientY + 20;
+  if (left + rect.width > window.innerWidth - 10) left = window.innerWidth - rect.width - 10;
+  if (left < 10) left = 10;
+
+  tooltip.style.left = left + 'px';
+  tooltip.style.top = top + 'px';
+}
+
+function hideRelTooltip() {
+  if (relTooltipEl) {
+    relTooltipEl.remove();
+    relTooltipEl = null;
+  }
+}
+
+function toggleRelPanel() {
+  document.getElementById('relPanel').classList.toggle('minimized');
+}
+
+// Highlight edge during simulation flow
+function highlightRelEdge(edgeId, duration = 800) {
+  const el = document.getElementById(edgeId);
+  if (!el) return;
+  el.classList.add('flowing');
+  setTimeout(() => el.classList.remove('flowing'), duration);
+}
+
+// ============================================================
+// API Config Functions (global scope for onclick handlers)
+// ============================================================
+
+function loadApiConfigForm() {
+  var baseUrl = localStorage.getItem('argus_api_base_url') || '';
+  var key = localStorage.getItem('argus_api_key') || '';
+  var model = localStorage.getItem('argus_api_model') || '';
+  var elBase = document.getElementById('apiBaseUrl');
+  var elKey = document.getElementById('apiKey');
+  var elModel = document.getElementById('apiModel');
+  if (elBase) elBase.value = baseUrl;
+  if (elKey) elKey.value = key;
+  if (elModel) elModel.value = model;
+}
+
+function saveApiConfig() {
+  var baseUrl = document.getElementById('apiBaseUrl').value.trim();
+  var key = document.getElementById('apiKey').value.trim();
+  var model = document.getElementById('apiModel').value.trim();
+  var msg = document.getElementById('apiConfigMsg');
+
+  if (!baseUrl || !key) {
+    msg.style.display = 'block';
+    msg.style.color = '#fca5a5';
+    msg.textContent = '接口地址和API密钥为必填项';
+    return;
+  }
+
+  localStorage.setItem('argus_api_base_url', baseUrl);
+  localStorage.setItem('argus_api_key', key);
+  localStorage.setItem('argus_api_model', model || 'gpt-4o-mini');
+
+  msg.style.display = 'block';
+  msg.style.color = '#6ee7b7';
+  msg.textContent = '配置已保存，刷新页面生效';
+
+  updateApiStatus();
+}
+
+function clearApiConfig() {
+  localStorage.removeItem('argus_api_base_url');
+  localStorage.removeItem('argus_api_key');
+  localStorage.removeItem('argus_api_model');
+  document.getElementById('apiBaseUrl').value = '';
+  document.getElementById('apiKey').value = '';
+  document.getElementById('apiModel').value = '';
+  var msg = document.getElementById('apiConfigMsg');
+  msg.style.display = 'block';
+  msg.style.color = '#fcd34d';
+  msg.textContent = '配置已清除，切换为模拟模式';
+  updateApiStatus();
+}
+
+function updateApiStatus() {
+  var apiBadge = document.getElementById('apiBadge');
+  var apiStatusEl = document.getElementById('apiStatus');
+  var hasAPI = !!(localStorage.getItem('argus_api_key') && localStorage.getItem('argus_api_base_url'));
+  var model = localStorage.getItem('argus_api_model') || 'gpt-4o-mini';
+  apiBadge.textContent = hasAPI ? '真实 API' : '模拟模式';
+  apiBadge.className = 'api-badge ' + (hasAPI ? 'real' : 'mock');
+  apiStatusEl.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="width:8px;height:8px;border-radius:50%;background:${hasAPI ? 'var(--success)' : 'var(--warning)'};display:inline-block"></span>
+      ${hasAPI ? '已连接 API (' + model + ')' : '模拟模式 — 基于关键词生成'}
+    </div>
+    <div style="font-size:11px;margin-top:4px;color:var(--text-muted)">
+      ${hasAPI ? 'LLM KOL 文案 + VLM 多模态解析' : '使用内置文案模板和数学冲击向量'}
+    </div>
+    <div style="margin-top:6px;font-size:11px;color:#c9a84c;line-height:1.5">
+      需自行配置大模型API信息，前往对应官网申请API Key，调用费用由您的大模型账号承担。
+    </div>
+  `;
+}
+
+// Init
+// ============================================================
+
+function init() {
+  updateConfig();
+  updateMetrics();
+  initRelDiagram();
+
+  loadApiConfigForm();
+  updateApiStatus();
+}
+
+const API_BASE = `${window.location.protocol === 'file:' ? 'http:' : window.location.protocol}//${window.location.hostname || '127.0.0.1'}:5000`;
+
+init();
+
+// ============================================================
+// === CEO 交互模式 ===
+// ============================================================
+let ceoPaths = {};
+let ceoInitialized = false;
+
+// 人设行业映射（前端硬编码兜底）
+const CEO_INDUSTRY_NAMES = {
+  B:"采矿业",C14:"食品制造业",C15:"酒、饮料制造业",C16:"烟草制品业",C17:"纺织业",
+  C18:"纺织服装、服饰业",C19:"皮革、毛皮、羽毛及其制品和制鞋业",C20:"木材加工和木、竹、藤、棕、草制品业",
+  C21:"家具制造业",C22:"造纸和纸制品业",C23:"印刷和记录媒介复制业",C24:"文教、工美、体育和娱乐用品制造业",
+  C25:"石油、煤炭及其他燃料加工业",C26:"化学原料和化学制品制造业",C27:"医药制造业",
+  C28:"化学纤维制造业",C29:"橡胶和塑料制品业",C30:"非金属矿物制品业",C31:"黑色金属冶炼和压延加工业",
+  C32:"有色金属冶炼和压延加工业",C34:"金属制品业",C38:"电气机械和器材制造业",
+  C39:"计算机、通信和其他电子设备制造业",C40:"仪器仪表制造业",D:"电力、热力生产和供应业",
+  E:"建筑业",F:"批发和零售业",G:"交通运输、仓储和邮政业",H:"住宿和餐饮业",
+  I:"信息传输、软件和信息技术服务业",J:"金融业",K:"房地产业",L:"商务服务业",
+  O:"居民服务、修理和其他服务业",Q:"卫生和社会工作"
+};
+
+const CEO_INDUSTRY_PERSONA_MAP = {
+  C14:["mommy_reviewer","warehouse_undercover","third_party_tester","history_archive","material_inspector"],
+  C15:["mommy_reviewer","third_party_tester","nutrition_avoider","history_archive","ingredient_analyst"],
+  C16:["mommy_reviewer","history_archive","ingredient_analyst","material_inspector","supermarket_leaker"],
+  C17:["odm_exposer","fabric_inspector","third_party_tester","history_archive","industry_leaker"],
+  C18:["odm_exposer","fabric_inspector","third_party_tester","history_archive","assembly_line_girl"],
+  C19:["odm_exposer","fabric_inspector","mommy_reviewer","history_archive","third_party_tester"],
+  C20:["warehouse_trader","warehouse_undercover"],
+  C21:["history_archive","odm_exposer","third_party_tester","renovation_supervisor","street_test_squad"],
+  C25:["futures_report","env_inspector","industry_leaker","material_inspector","maintenance_exposer"],
+  C26:["futures_report","env_inspector","science_institute","industry_leaker","tech_debunker"],
+  C27:["drug_watchdog","science_institute","old_pharmacist","nutrition_avoider","medic_whistleblower"],
+  C28:["futures_report","env_inspector","science_institute","tech_debunker"],
+  C30:["futures_report","env_inspector","building_material_insider","site_foreman","maintenance_exposer"],
+  C31:["futures_report","env_inspector","building_material_insider","site_foreman","maintenance_exposer"],
+  C32:["futures_report","env_inspector","building_material_insider","site_foreman"],
+  C34:["building_material_insider","bidding_insider","tech_debunker","capital_watcher","renovation_supervisor"],
+  C38:["tech_debunker","capital_watcher","teardown_guru","digital_old_master","odm_exposer"],
+  C39:["tech_debunker","capital_watcher","teardown_guru","digital_old_master","odm_exposer"],
+  C40:["teardown_guru","digital_old_master","science_institute","assembly_line_girl"],
+  B:["futures_report","env_inspector","capital_watcher"],
+  D:["livelihood_complainer","bidding_insider"],
+  E:["bidding_insider","building_material_insider","site_foreman","renovation_supervisor"],
+  F:["futures_report","warehouse_trader","supermarket_leaker","store_avoidance","warehouse_undercover"],
+  G:["warehouse_trader","warehouse_undercover","futures_report"],
+  H:["store_avoidance","street_gossiper","livelihood_complainer"],
+  I:["tech_debunker","digital_old_master","workplace_insider"],
+  J:["capital_watcher","finance_digger","workplace_insider","legal_stickler"],
+  K:["capital_watcher","finance_digger","workplace_insider"],
+  L:["finance_digger","legal_stickler","bidding_insider","workplace_insider"],
+  O:["livelihood_complainer","street_gossiper","legal_stickler"],
+  Q:["drug_watchdog","science_institute","medic_whistleblower","legal_stickler"]
+};
+
+// CEO persona name lookup
+const CEO_PERSONA_NAMES = {};
+document.querySelectorAll('#ceoKOLPersona option').forEach(function(opt) {
+  var parts = opt.textContent.split(' — ');
+  CEO_PERSONA_NAMES[opt.value] = parts[0];
+});
+
+// 人设推荐：当用户选择行业后高亮推荐人设
+function ceoUpdatePersonaRecommend() {
+  var sel = document.getElementById('ceoKOLPersona');
+  var pid = sel.value;
+  // Reset all option styles
+  for (var i = 0; i < sel.options.length; i++) {
+    sel.options[i].style.fontWeight = '';
+    sel.options[i].style.color = '';
+  }
+}
+
+function ceoFilterByIndustry(industryCode) {
+  var matches = CEO_INDUSTRY_PERSONA_MAP[industryCode] || [];
+  var recDiv = document.getElementById('ceoIndustryRec');
+  if (!recDiv) return;
+  if (matches.length > 0) {
+    var names = matches.slice(0,5).map(function(id) { return CEO_PERSONA_NAMES[id] || id; });
+    recDiv.textContent = '推荐人设：' + names.join('、');
+    recDiv.style.display = '';
+  } else {
+    recDiv.style.display = 'none';
+  }
+}
+
+// 模式切换
+document.getElementById('mode-classic').addEventListener('click', switchToClassic);
+document.getElementById('mode-ceo').addEventListener('click', switchToCEO);
+
+function switchToClassic() {
+    document.getElementById('ceo-panel').style.display = 'none';
+    var classicPanel = document.getElementById('classic-panel');
+    var sections = classicPanel.querySelectorAll(':scope > .side-section');
+    sections.forEach(function(s) { s.style.display = ''; });
+    document.getElementById('mode-classic').classList.add('active');
+    document.getElementById('mode-ceo').classList.remove('active');
+}
+
+function switchToCEO() {
+    var classicPanel = document.getElementById('classic-panel');
+    var sections = classicPanel.querySelectorAll(':scope > .side-section');
+    sections.forEach(function(s) { s.style.display = 'none'; });
+    document.getElementById('ceo-panel').style.display = '';
+    document.getElementById('mode-ceo').classList.add('active');
+    document.getElementById('mode-classic').classList.remove('active');
+}
+
+// API 封装
+async function apiCall(endpoint, method, body) {
+    method = method || 'POST';
+    body = body || null;
+    try {
+        var opts = { method: method, headers: { 'Content-Type': 'application/json', 'X-API-Key': 'argus-local-dev-key' } };
+        if (body) opts.body = JSON.stringify(body);
+        var resp = await fetch(API_BASE + endpoint, opts);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status + ': ' + resp.statusText);
+        return await resp.json();
+    } catch (err) {
+        showErrorToast(err.message);
+        throw err;
+    }
+}
+
+function showErrorToast(msg) {
+    var toast = document.createElement('div');
+    toast.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#e94560;color:#fff;padding:10px 24px;border-radius:8px;z-index:9999;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,0.4)';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 3000);
+}
+
+// 初始化 CEO 推演
+async function initCEO() {
+    var title = document.getElementById('ceoEventTitle').value.trim();
+    var desc = document.getElementById('ceoEventDesc').value.trim();
+    var persona = document.getElementById('ceoKOLPersona').value;
+
+    if (!title) { showErrorToast('请输入事件标题'); return; }
+
+    var eventHint = desc ? title + ': ' + desc : title;
+
+    try {
+        var result = await apiCall('/api/init', 'POST', {
+            persona_id: persona,
+            paths: [
+                { id: 'path_a', name: '激进修复', event_hint: eventHint, ceo_response: 'SHORT_VIDEO', kol_persona: persona },
+                { id: 'path_b', name: '保守维稳', event_hint: eventHint, ceo_response: 'TEXT_STATEMENT', kol_persona: persona },
+                { id: 'path_c', name: '创新破局', event_hint: eventHint, ceo_response: 'MEME_SELF_DEPRECATING', kol_persona: persona }
+            ]
+        });
+
+        ceoInitialized = true;
+        document.getElementById('ceoConfigArea').style.display = 'none';
+        document.getElementById('ceoPathArea').style.display = '';
+        document.getElementById('ceoGlobalActions').style.display = '';
+
+        // 更新路径卡片的人设信息
+        var personaName = CEO_PERSONA_NAMES[persona] || persona;
+        var personaShock = PERSONA_SHOCK_MAP[persona] || 0;
+        ['path_a', 'path_b', 'path_c'].forEach(function(id) {
+            var infoEl = document.getElementById('personaInfo_' + id);
+            if (infoEl) infoEl.textContent = 'KOL: ' + personaName + ' (' + personaShock.toFixed(3) + ')';
+            ceoPaths[id] = { name: '', status: 'ready', data: null, persona: persona };
+        });
+
+        // 加载对话预览
+        loadDialoguePreview(persona, '', 'ceo');
+    } catch (e) {}
+}
+
+// 全部推进
+async function stepAll() {
+    if (!ceoInitialized) return;
+    try {
+        var result = await apiCall('/api/step_all');
+        var results = result.results || {};
+        var stepNum = 0;
+        for (var pathId in results) {
+            if (results.hasOwnProperty(pathId)) {
+                var data = results[pathId];
+                updatePathCard(pathId, data);
+                if (data.step_result && data.step_result.step_id) {
+                    stepNum = data.step_result.step_id;
+                } else if (data.step_result && data.step_result.current_step) {
+                    stepNum = data.step_result.current_step;
+                }
+            }
+        }
+        if (stepNum > 0) {
+            addComparisonRow(stepNum, results);
+        }
+    } catch (e) {}
+}
+
+// 提交全部决策
+async function submitDecisions() {
+    if (!ceoInitialized) return;
+    var decisions = {};
+    ['path_a', 'path_b', 'path_c'].forEach(function(id) {
+        var strategy = document.getElementById('ceoStrategy_' + id).value;
+        var desc = document.getElementById('ceoAction_' + id).value.trim();
+        if (desc) {
+            decisions[id] = { strategy_name: strategy, description: desc };
+        }
+    });
+    if (Object.keys(decisions).length === 0) {
+        showErrorToast('请至少为一条路径填写决策');
+        return;
+    }
+    try {
+        await apiCall('/api/decide_all', 'POST', { decisions: decisions });
+        ['path_a', 'path_b', 'path_c'].forEach(function(id) {
+            document.getElementById('ceoAction_' + id).value = '';
+        });
+    } catch (e) {}
+}
+
+// 生成对比报告
+async function generateReport() {
+    if (!ceoInitialized) return;
+    try {
+        var result = await apiCall('/api/report');
+        var overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:9999';
+        var box = document.createElement('div');
+        box.style.cssText = 'background:#1e293b;border:1px solid #475569;border-radius:14px;padding:24px;max-width:500px;text-align:center';
+        box.innerHTML = '<h3 style="color:#22c55e;margin-bottom:12px">报告已生成</h3><p style="color:#e0e0e0;font-size:13px;word-break:break-all">' + (result.report_path || '') + '</p><button style="margin-top:16px;padding:8px 24px;background:#e94560;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:13px" onclick="this.parentElement.parentElement.remove()">关闭</button>';
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+        overlay.addEventListener('click', function(e) { if (e.target === overlay) overlay.remove(); });
+    } catch (e) {}
+}
+
+// 重置
+async function resetCEO() {
+    try {
+        await apiCall('/api/reset');
+    } catch (e) {}
+    ceoInitialized = false;
+    ceoPaths = {};
+    document.getElementById('ceoConfigArea').style.display = '';
+    document.getElementById('ceoPathArea').style.display = 'none';
+    document.getElementById('ceoGlobalActions').style.display = 'none';
+    document.getElementById('ceoComparisonBody').innerHTML = '';
+}
+
+// 更新路径卡片
+function updatePathCard(pathId, data) {
+    var stepResult = data.step_result || {};
+    ceoPaths[pathId] = ceoPaths[pathId] || {};
+    ceoPaths[pathId].data = stepResult;
+    ceoPaths[pathId].status = data.finished ? 'finished' : (data.paused ? 'paused' : 'running');
+
+    // Update dynamic labels from API on first response
+    if (stepResult.physical_metric_label) {
+        physicalMetricLabel = stepResult.physical_metric_label;
+        physicalMetricName = stepResult.physical_metric_name || '门店库存率';
+        document.getElementById('labelInventoryName').textContent = physicalMetricName;
+        ['a', 'b', 'c'].forEach(function(suffix) {
+            var lbl = document.getElementById('label_inv_' + suffix);
+            if (lbl) lbl.textContent = physicalMetricLabel;
+        });
+    }
+
+    var card = document.getElementById('pathCard_' + pathId);
+    if (!card) return;
+
+    var panic = stepResult.online_panic != null ? stepResult.online_panic : 0;
+    var inventory = stepResult.store_inventory != null ? stepResult.store_inventory : 0;
+    var ceoPerception = stepResult.ceo_perception != null ? stepResult.ceo_perception : 0;
+    var isDisrupted = stepResult.is_supply_disrupted;
+
+    var panicEl = document.getElementById('panic_' + pathId);
+    var inventoryEl = document.getElementById('inventory_' + pathId);
+    var supplyEl = document.getElementById('supply_' + pathId);
+    var ceoPerceptionEl = document.getElementById('ceoPerception_' + pathId);
+
+    if (panicEl) {
+        panicEl.textContent = panic.toFixed(3);
+        if (panic > 0.7) panicEl.classList.add('danger'); else panicEl.classList.remove('danger');
+    }
+    if (inventoryEl) inventoryEl.textContent = inventory.toFixed(3);
+    if (supplyEl) {
+        supplyEl.textContent = isDisrupted ? '\u{1F6A8} 断供' : '正常';
+        supplyEl.style.color = isDisrupted ? 'var(--l3-red)' : 'var(--success)';
+    }
+    if (ceoPerceptionEl) {
+        ceoPerceptionEl.textContent = ceoPerception.toFixed(3);
+        if (ceoPerception < 0.4) ceoPerceptionEl.classList.add('danger'); else ceoPerceptionEl.classList.remove('danger');
+    }
+
+    var isCrisis = stepResult.is_crisis_triggered;
+    var alertEl = document.getElementById('alert_' + pathId);
+    if (alertEl) {
+        if (isCrisis) {
+            alertEl.innerHTML = '\u{1F6A8} 触发';
+            alertEl.style.color = 'var(--l3-red)';
+            card.classList.add('alert-triggered');
+        } else {
+            alertEl.innerHTML = '\u2713 未触发';
+            alertEl.style.color = 'var(--success)';
+            card.classList.remove('alert-triggered');
+        }
+    }
+
+    if (data.finished) {
+        card.classList.add('finished');
+    }
+
+    var decisionPanel = document.getElementById('decision_' + pathId);
+    if (decisionPanel) {
+        if (data.paused && !data.finished) {
+            decisionPanel.classList.add('awaiting');
+        } else {
+            decisionPanel.classList.remove('awaiting');
+        }
+    }
+
+    var stepNum = stepResult.step_id || stepResult.current_step || 0;
+    var stepEl = document.getElementById('stepNum_' + pathId);
+    if (stepEl) stepEl.textContent = 'Step ' + stepNum;
+}
+
+// 对比表追加行
+function addComparisonRow(stepNum, results) {
+    var tbody = document.getElementById('ceoComparisonBody');
+    if (!tbody) return;
+    var row = '<tr><td>' + stepNum + '</td>';
+    ['path_a', 'path_b', 'path_c'].forEach(function(id) {
+        var d = (results[id] && results[id].step_result) ? results[id].step_result : {};
+        row += '<td>' + ((d.online_panic != null ? d.online_panic : 0)).toFixed(3) + '</td>';
+    });
+    ['path_a', 'path_b', 'path_c'].forEach(function(id) {
+        var d = (results[id] && results[id].step_result) ? results[id].step_result : {};
+        row += '<td>' + ((d.ceo_perception != null ? d.ceo_perception : 0)).toFixed(3) + '</td>';
+    });
+    row += '</tr>';
+    tbody.innerHTML += row;
+}
+
+// ===== 对话预览 =====
+async function loadDialoguePreview(personaId, scenarioId, panelType) {
+    try {
+        var url = API_BASE + '/api/personas/dialogue?persona_id=' + encodeURIComponent(personaId);
+        if (scenarioId) url += '&scenario_id=' + encodeURIComponent(scenarioId);
+        var resp = await fetch(url, { headers: { 'X-API-Key': 'argus-local-dev-key' } });
+        var data = await resp.json();
+        if (panelType === 'ceo') {
+            renderDialogueSteps('ceoDialogueSteps', data.dialogue);
+            document.getElementById('ceoDialogueHeaderLabel').textContent = '▶ ' + data.persona_name + ' 完整对话预览';
+            document.getElementById('ceoDialoguePreview').style.display = 'block';
+        } else {
+            renderDialogueSteps('classicDialogueSteps', data.dialogue);
+            document.getElementById('dialogueHeaderLabel').textContent = '▶ ' + data.persona_name + ' 完整对话预览';
+            document.getElementById('classicDialoguePreview').style.display = 'block';
+        }
+    } catch(e) {
+        // 静默失败，对话预览非核心功能
+        console.log('Dialogue preview load error:', e);
+    }
+}
+
+function renderDialogueSteps(containerId, steps) {
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    container.innerHTML = steps.map(function(s) {
+        var content = '';
+        if (s.paragraphs && s.paragraphs.length) {
+            content = s.paragraphs.map(function(p) {
+                return '<p style="margin:4px 0;line-height:1.5">' + p + '</p>';
+            }).join('');
+        } else if (s.sample || s.content) {
+            content = s.sample || s.content || '';
+        }
+        return '<div class="dialogue-step">' +
+            '<div class="dialogue-step-header">' +
+                '<span class="step-num">Step ' + s.step + '</span>' +
+                '<span class="step-stage">' + s.stage + '</span>' +
+                '<span class="step-role">' + s.role + '</span>' +
+            '</div>' +
+            '<div class="dialogue-content">' + content + '</div>' +
+        '</div>';
+    }).join('');
+    container.style.display = 'block';
+}
+
+function toggleDialoguePreview() {
+    var steps = document.getElementById('classicDialogueSteps');
+    var header = document.getElementById('dialogueHeaderLabel');
+    if (steps.style.display === 'none' || steps.style.display === '') {
+        steps.style.display = 'block';
+        if (header) header.textContent = header.textContent.replace('▶', '▼');
+    } else {
+        steps.style.display = 'none';
+        if (header) header.textContent = header.textContent.replace('▼', '▶');
+    }
+}
+
+function toggleCEODialogue() {
+    var steps = document.getElementById('ceoDialogueSteps');
+    var header = document.getElementById('ceoDialogueHeaderLabel');
+    if (steps.style.display === 'none' || steps.style.display === '') {
+        steps.style.display = 'block';
+        if (header) header.textContent = header.textContent.replace('▶', '▼');
+    } else {
+        steps.style.display = 'none';
+        if (header) header.textContent = header.textContent.replace('▼', '▶');
+    }
+}
+</script>
+
+</body>
+</html>
